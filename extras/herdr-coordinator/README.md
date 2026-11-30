@@ -70,12 +70,14 @@ These steps are for you or a coding agent. Herdr's own guide,
    - `~/.config/herdr-app/mods/coordinator-pane`
 
    If they exist, you have an earlier install. See [Update](#update).
-2. Copy the files. Copy them, do not link them: Herdr writes into its own
-   folder, and the layout is yours to change after the copy.
+2. Clone dotkit, then copy the files. Copy them, do not link them: Herdr
+   writes into its own folder, and the layout is yours to change after the
+   copy.
 
    ```sh
-   cp ~/.dotkit/extras/herdr-coordinator/layouts/coordinator.{json,png} ~/.config/herdr-app/layouts/
-   cp -R ~/.dotkit/extras/herdr-coordinator/mods/coordinator-* ~/.config/herdr-app/mods/
+   rm -rf /tmp/dotkit && git clone --depth 1 https://github.com/dotkit-framework/dotkit /tmp/dotkit
+   cp /tmp/dotkit/extras/herdr-coordinator/layouts/coordinator.{json,png} ~/.config/herdr-app/layouts/
+   cp -R /tmp/dotkit/extras/herdr-coordinator/mods/coordinator-* ~/.config/herdr-app/mods/
    ```
 
 3. Add the `layout:coordinator` section of `keys.json` in this folder to
@@ -125,8 +127,9 @@ running subagents.
 ## Update
 
 The layout and mods in `~/.config/herdr-app` are your copies. To get a newer
-version from dotkit, compare your copy with this folder, for example with
-`diff -r ~/.dotkit/extras/herdr-coordinator/mods/coordinator-agents
+version from dotkit, clone it again as in step 2 of Install, then compare
+your copy with the clone, for example with
+`diff -r /tmp/dotkit/extras/herdr-coordinator/mods/coordinator-agents
 ~/.config/herdr-app/mods/coordinator-agents`. Keep your own changes, then
 copy the changed files and do steps 4 and 5 again.
 
