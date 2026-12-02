@@ -6,7 +6,7 @@ import { spaceTile } from "./tile.js";
 import { icon } from "./icon.js";
 import { leadPanes, title } from "./tab-names.js";
 import { headerButton, initNewMenu, loadPrograms, newMenu } from "./new-agent.js";
-import { OTHER_TABS_GROUP, continued, otherTabs, splitTabs, tabRow, tabsSection, treeLines } from "./other-tabs.js";
+import { continued, otherTabs, tabsByPinnedAgent, tabsSection, treeLines } from "./other-tabs.js";
 import { LABEL, palette, indexOf, nextIndex } from "./colors.js";
 import { agentsWithWaitingAsIdle, waitingAsIdle } from "./waiting.js";
 import { PstackNames } from "./pstack-names.js";
@@ -85,7 +85,7 @@ export default class Agents extends View {
     // Colors written but not yet echoed back as labels, by terminal address.
     this.pendingColors = new Map();
     this.listScroll = ScrollHandle.new();
-    this.folded = new Set([OTHER_TABS_GROUP]);
+    this.folded = new Set();
     // Pinned agents whose tabs are shown, by address.
     this.tabsOpen = new Set();
     loadPrograms(this);
@@ -532,7 +532,7 @@ export default class Agents extends View {
     const { list, pinned, rest, rankOf } = this.ordered(all, collapsed);
     setAgentOrder(list.map((a) => a.address));
 
-    const { ownedBy, rest: unownedTabs } = collapsed ? { ownedBy: new Map(), rest: [] } : splitTabs(otherTabs(), pinned);
+    const ownedBy = collapsed ? new Map() : tabsByPinnedAgent(otherTabs(), pinned);
     const withKids = (a, i) => {
       const subs = collapsed ? [] : this.tree(all, a.address);
       const r = row(a, i, subs);
@@ -670,8 +670,6 @@ export default class Agents extends View {
       else groups.push({ id, label: byPriority ? SECTION[r] : a.space_name || "", status: byPriority ? SECTION_STATUS[r] : null, members: [a] });
     }
 
-    if (unownedTabs.length) groups.push({ id: OTHER_TABS_GROUP, label: "Other tabs", status: null, members: unownedTabs, showSpace: true });
-
     // A group's header; it folds the group. Folded, it says how many and the most urgent state.
     const header = (g) => {
       const open = !this.folded.has(g.id);
@@ -700,7 +698,7 @@ export default class Agents extends View {
     };
     const rows = collapsed
       ? list.flatMap(withKids)
-      : groups.flatMap((g) => [header(g), ...(this.folded.has(g.id) ? [] : g.members.flatMap((m, i) => (m.other ? [tabRow(t, m, { showSpace: g.showSpace })] : withKids(m, i))))]);
+      : groups.flatMap((g) => [header(g), ...(this.folded.has(g.id) ? [] : g.members.flatMap(withKids))]);
 
     return v_flex()
       .size_full()
