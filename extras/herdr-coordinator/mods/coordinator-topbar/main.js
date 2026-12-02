@@ -10,7 +10,7 @@ import { theme, run, window, shared, setShared, layout, checking, props, openOve
 // One more in each pull request that changes the layout for people who have it installed.
 // Keep "const LAYOUT_VERSION = <n>;" at the start of its line: installs read it there on GitHub,
 // and RECIPE.md's "Updating" searches git history for that text.
-const LAYOUT_VERSION = 2;
+const LAYOUT_VERSION = 3;
 // false: never contact GitHub and never show that an update exists.
 // Off in the dotkit fork: its mods have local changes that an upstream update would overwrite.
 const CHECK_FOR_UPDATES = false;
