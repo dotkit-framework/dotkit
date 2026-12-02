@@ -15,8 +15,8 @@ The differences are in the sidebar lists and the pane header.
 
 Agents list (`coordinator-agents`):
 
-- Agents are grouped by space. Tabs without an agent are in one "Other tabs"
-  group.
+- Agents are grouped by space. Tabs without an agent show only under a pinned
+  agent of the same space.
 - Subagents show as a tree under the agent that started them. Click an
   agent's icon to fold its subagents; Option-click folds them for every
   agent. A parent shows as working while a subagent works.
