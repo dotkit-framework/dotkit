@@ -30,6 +30,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     if flag or os.environ.get("DOTKIT_NO_COLOR"):
         os.environ["NO_COLOR"] = "1"
     try:
+        if argv[:1] == ["pins"]:
+            from .pins.command import main as pins
+            return pins(env.DOTKIT, argv[1:])
         e = env.load()
         if argv[:1] == ["__complete"]:
             from . import complete

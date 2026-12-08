@@ -12,7 +12,7 @@ upgrade is one command and a rollback is one command.
 | Nix | nix-darwin, Home Manager, weekly garbage collection |
 | Shell | zsh from Nix with completion, suggestions, syntax colors, history search; fzf, zoxide, Starship, mise, direnv. `ls` is eza; `diff` and `grep` have colors; `dk` expands to `dotkit`, which has zsh completion |
 | Tools | `nix/packages.txt`: bat, eza, fd, ripgrep, jq, yq, tree, hyperfine, tealdeer, git, git-lfs, git-secret, gh, gnupg, the Zulu 17 JDK, and more; `timeout`, `nproc`, `tac`, `shuf`, and `numfmt` from GNU coreutils |
-| Runtimes | Node.js 24.22.1, Python 3.14.10, and Ruby 3.4.12, pinned so that each Mac has the same versions, and uv, from mise (`config/mise.toml`), as defaults outside projects |
+| Runtimes | mise provides Node.js, Python, Ruby, and uv outside projects. [`config/mise.toml`](config/mise.toml) pins the runtime versions |
 | Apps | Ghostty (`nix/casks.txt`), the JetBrains Mono Nerd Font, herdr (`config/mise.toml`) |
 | Config | Git, Ghostty, herdr with its Git status plugin, Starship, mise, npm, pnpm, uv, bun, RubyGems, EditorConfig. New npm, pnpm, bun, PyPI (uv and pip), gem (Bundler), and mise releases wait 7 days |
 | macOS | Touch ID for sudo, also in terminal multiplexers |
