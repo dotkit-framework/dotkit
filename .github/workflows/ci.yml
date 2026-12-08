@@ -26,7 +26,7 @@ concurrency:
 jobs:
   check:
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
       # --inputs-from uses the locked inputs below; no global registry is needed.
       NIX_CONFIG: flake-registry =
@@ -269,7 +269,7 @@ jobs:
   # changed /etc/shells of the runner stays. macOS 26 only, to keep CI short.
   e2e-etc:
     runs-on: macos-26
-    timeout-minutes: 120
+    timeout-minutes: 150
     env:
       DOTKIT_DIR: ${{ github.workspace }}
       NIX_CONFIG: access-tokens = github.com=${{ github.token }}
