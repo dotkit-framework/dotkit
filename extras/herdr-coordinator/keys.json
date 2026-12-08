@@ -1,7 +1,0 @@
-{
-  "layout:coordinator": {
-    "cmd-k": "mod.open:coordinator-agents",
-    "cmd-shift-w": "coordinator-pane.close",
-    "cmd-s x": "coordinator-pane.close"
-  }
-}

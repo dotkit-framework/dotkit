@@ -32,12 +32,6 @@ agent that runs in a direnv or `nix develop` project uses the tools of the
 project, not the global ones. The global Git ignore file
 already lists the local files of these agents, so they do not edit it.
 
-## Extras
-
-`extras/` has optional add-ons that the base does not install or link, such
-as a Herdr app layout. Each has a README with install steps that you can give
-to a coding agent. See [extras/README.md](extras/README.md).
-
 ## New Mac
 
 ```sh
