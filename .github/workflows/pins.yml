@@ -1,0 +1,134 @@
+# Pin updates: `dotkit pins --write` for each group of pins (routine and
+# bootstrap), then one pull request per group with the change. A run with no
+# eligible update opens nothing and closes the open pull request of the group.
+# Nothing merges by itself. Setup, permissions, and the security model:
+# lib/tools/PIN-UPDATES.md.
+#
+# prepare runs dotkit with a read-only token and uploads the change as a
+# patch. publish runs the publisher of this commit (lib/tools/pin_pr.py) with
+# the token of the GitHub App: it checks the patch again, applies it in a
+# separate worktree, and runs no code of the patch. Dependabot keeps the
+# actions of .github/workflows and the branch inputs of flake.lock.
+name: Pin updates
+
+on:
+  workflow_dispatch:
+    inputs:
+      group:
+        description: Group of pins
+        type: choice
+        options: [both, routine, bootstrap]
+        default: both
+      publish:
+        description: Open or refresh the pull requests (off shows the result only)
+        type: boolean
+        default: true
+  schedule:
+    - cron: "41 4 * * 1"
+
+permissions: {}
+
+concurrency:
+  group: pin-updates
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.event_name == 'workflow_dispatch' || vars.PIN_UPDATES_SCHEDULE == 'weekly'
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.group != 'both' && format('["{0}"]', inputs.group) || '["routine","bootstrap"]') }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      NIX_CONFIG: flake-registry =
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+        with:
+          github_access_token: ${{ github.token }}
+
+      # mise from the Nixpkgs in flake.lock; the runner has git, curl, gh, and
+      # the macOS Python with pip, which dotkit pins uses for the wheels.
+      - name: dotkit pins --write
+        env:
+          GROUP: ${{ matrix.group }}
+          # Read-only: the GitHub API and mise read the releases with it.
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          command -v git curl gh
+          /usr/bin/python3 -m pip --version
+          nix shell --inputs-from . nixpkgs#mise -c \
+            /usr/bin/python3 -I -B lib/tools/pin_pr.py prepare --group "$GROUP" --out "$RUNNER_TEMP/pins"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: pins-${{ matrix.group }}
+          path: ${{ runner.temp }}/pins
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: prepare
+    # Each group publishes on its own, so a failed bootstrap check does not
+    # hold the routine updates. Only from main, and only with the App set up.
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && vars.PIN_UPDATES_APP_CLIENT_ID != '' &&
+      ((github.event_name == 'schedule' && vars.PIN_UPDATES_SCHEDULE == 'weekly') ||
+      (github.event_name == 'workflow_dispatch' && inputs.publish))
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.group != 'both' && format('["{0}"]', inputs.group) || '["routine","bootstrap"]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The environment keeps the private key of the App. Its deployment branch
+    # rule allows main only.
+    environment: pin-updates
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pins-${{ matrix.group }}
+          path: ${{ runner.temp }}/pins
+
+      # A token for this repository only, revoked at the end of the job. No
+      # workflows permission: GitHub checks it for .github/workflows at the
+      # root only, and the publisher never changes .github/ of dotkit. The
+      # workflows of the template are ordinary files.
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app
+        with:
+          client-id: ${{ vars.PIN_UPDATES_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PIN_UPDATES_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      # A push and a pull request of the App start CI, as those of a person do.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          SLUG: ${{ steps.app.outputs.app-slug }}
+          GROUP: ${{ matrix.group }}
+          REPO: ${{ github.repository }}
+          BASE_SHA: ${{ github.sha }}
+        run: |
+          id=$(gh api "/users/${SLUG}%5Bbot%5D" --jq .id)
+          python3 -I -B lib/tools/pin_pr.py publish --group "$GROUP" --dir "$RUNNER_TEMP/pins" \
+            --repo "$REPO" --base main --base-sha "$BASE_SHA" \
+            --author "${SLUG}[bot] <${id}+${SLUG}[bot]@users.noreply.github.com>"

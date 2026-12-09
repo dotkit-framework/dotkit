@@ -24,6 +24,7 @@ runCommand "dotkit-migrate-tests"
         ./dotkit
         ./run.py
         ./tests
+        ./tools/pin_pr.py
         ../nix
         ../config
         ../templates/default
