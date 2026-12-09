@@ -1,10 +1,5 @@
-# check: lints the scripts, the Nix files, and the workflows, then evaluates
-# and builds the example Mac (nix flake check, with the Python tests of
-# lib/tests.nix).
-# python: the Python tests of the dotkit command and the migration wizard with
-# the macOS Python. e2e: a real setup on a fresh macOS runner, which is a used
-# Mac with Homebrew packages and dotfiles, then tests/e2e/verify.sh and
-# tests/e2e/migrated.sh. The jobs run in parallel.
+# Linux runs the linters. One Mac builds the example and runs both Python suites.
+# The two setup scenarios each need a fresh Mac.
 name: CI
 
 # A pull request runs CI once, for its merge commit; a push runs it only on
@@ -25,8 +20,8 @@ concurrency:
 
 jobs:
   check:
-    runs-on: macos-26
-    timeout-minutes: 120
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     env:
       # --inputs-from uses the locked inputs below; no global registry is needed.
       NIX_CONFIG: flake-registry =
@@ -87,7 +82,24 @@ jobs:
       # unpinned actions, template injection, credentials, and permissions.
       # --offline: no GitHub API, so the result depends only on the files.
       - name: zizmor
-        run: nix shell --inputs-from . nixpkgs#zizmor -c zizmor --offline --no-progress --collect=workflows,dependabot .
+        run: nix shell --inputs-from . nixpkgs#zizmor -c zizmor --offline --no-progress --collect=workflows,actions,dependabot .
+
+  python:
+    runs-on: macos-26
+    timeout-minutes: 150
+    env:
+      NIX_CONFIG: flake-registry =
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+        with:
+          github_access_token: ${{ github.token }}
+
+      - uses: ./.github/actions/mise-cache # zizmor: ignore[self-repository] -- Use the checked-out merge commit.
+        id: mise
 
       # Evaluates the configurations and builds the checks: the example Mac
       # from the template, and the Python tests of lib/tests.nix with the
@@ -99,19 +111,17 @@ jobs:
       - name: setup functions
         run: tests/setup.sh
 
-  python:
-    runs-on: macos-26
-    timeout-minutes: 60
-    env:
-      NIX_CONFIG: flake-registry =
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - name: Save the patched mise closure for other Mac jobs
+        if: steps.mise.outputs.hit != 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        run: |
+          mise=$(nix build --no-link --print-out-paths .#ci-mise)
+          nix copy --to "file://$RUNNER_TEMP/mise-cache?compression=zstd" "$mise"
 
-      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.mise.outputs.hit != 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         with:
-          github_access_token: ${{ github.token }}
+          path: ${{ runner.temp }}/mise-cache
+          key: ${{ steps.mise.outputs.key }}
 
       # The dotkit command and the wizard: the scenarios of the command, the
       # scan, the mapping, secret detection, and the wizard in a pseudo
@@ -215,6 +225,8 @@ jobs:
           printf '%s\n' '@dotkit-test:registry=https://npm.pkg.github.com' \
             "//npm.pkg.github.com/:_authToken=npm_$(printf 'x%.0s' $(seq 36))" >>~/.npmrc
 
+      - uses: ./.github/actions/mise-cache # zizmor: ignore[self-repository] -- Use the checked-out merge commit.
+
       # The way a teammate sets up a new Mac, without a repository URL, so it
       # creates ~/.dotfiles from the template. --yes: there is no terminal.
       - name: Setup
@@ -290,6 +302,8 @@ jobs:
           mkdir "$RUNNER_TEMP/etc-before"
           cp /etc/zshrc /etc/bashrc "$RUNNER_TEMP/etc-before/"
           grep -q '^# Nix$' /etc/zshrc
+
+      - uses: ./.github/actions/mise-cache # zizmor: ignore[self-repository] -- Use the checked-out merge commit.
 
       # With Nix on the Mac, the dry run prints the plan and the report, and
       # writes nothing.

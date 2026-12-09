@@ -467,20 +467,24 @@ it with `dotkit upgrade dotkit`.
 ## CI
 
 `.github/workflows/ci.yml` runs once for each pull request, on each push to
-`main`, and on request (workflow_dispatch), on macOS 26 arm64 runners. The
-jobs run in parallel. The `check` job runs shellcheck, nixfmt, statix,
-deadnix, actionlint, and zizmor (the security checks of the workflows, also
-of the template) first, then `nix flake check`, which builds the
-example Mac and runs the Python tests with the Python of Nixpkgs, then
-`tests/setup.sh` (functions of setup in a temporary home directory). The
-`python` job runs the Python tests of the `dotkit` command and the migration
+`main`, and on request (`workflow_dispatch`). The four jobs run in parallel.
+`check` runs the linters on Ubuntu. The other three jobs run on macOS 26 arm64.
+The `python` job runs `nix flake check` to build the example Mac and run the
+sandboxed tests. It also runs `tests/setup.sh` and the tests of the command and migration
 wizard (`lib/tests`) with the macOS Python, and the tests that skip in the
 Nix sandbox (the scenarios, and the tests that need `nix`) with the Python of
 Nixpkgs. Each action of the workflows is pinned to the commit of its
 release, with the tag in a comment; Dependabot updates the actions and the
 inputs of `flake.lock` (`.github/dependabot.yml`), after a wait of 7 days.
 `.github/workflows/audit.yml` runs `dotkit audit` of the base each day (see
-Security). The `e2e` job runs `scripts/setup --yes` on a
+Security).
+
+The Mac jobs share the patched `mise` package through the GitHub Actions cache.
+A push to `main` or a manual run can populate the cache; pull requests only read it.
+On a miss, the jobs build the package normally. The cache contains Nix packages,
+not the runner's home directory or the result of setup.
+
+The `e2e` job runs `scripts/setup --yes` on a
 fresh macOS 26 runner with `DOTKIT_DIR` set to the commit, so setup creates
 `~/.dotfiles` with the wizard and builds it with that commit. The runner is a
 used Mac: it has many Homebrew packages, and the job adds old dotfiles. It
