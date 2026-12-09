@@ -9,6 +9,7 @@ import re
 import shutil
 import sys
 import tempfile
+from functools import cached_property
 from pathlib import Path
 
 from dotkit.migrate import base, context, registry
@@ -214,14 +215,24 @@ def brew_runner(formulae=(), casks=(), taps=None, mas=None, extra=None) -> FakeR
     return FakeRunner(commands, paths)
 
 
-def context_of(h: Home, runner: FakeRunner, env: dict[str, str] | None = None) -> context.Context:
-    return context.Context(h.home, env or {}, runner, base.Base(ROOT), h.apps, h.prefix)
+SNAPSHOT_RUNTIME_PINS = {"node": "24.22.1", "python": "3.14.10", "ruby": "3.4.12"}
+
+
+class SnapshotBase(base.Base):
+    @cached_property
+    def mise(self) -> dict[str, object]:
+        return {**super().mise, **SNAPSHOT_RUNTIME_PINS}
+
+
+def context_of(h: Home, runner: FakeRunner, env: dict[str, str] | None = None,
+               *, base_config: base.Base | None = None) -> context.Context:
+    return context.Context(h.home, env or {}, runner, base_config or base.Base(ROOT), h.apps, h.prefix)
 
 
 def session(h: Home, runner: FakeRunner, env: dict[str, str] | None = None, check=None,
-            strict: bool = True) -> registry.Session:
+            strict: bool = True, *, base_config: base.Base | None = None) -> registry.Session:
     """The Session of a fake Mac. check is the check_syntax of the shell lines; None: no check.
 
     Strict by default: a crash or a conflict raises where it happens. The isolation tests turn it off.
     """
-    return registry.Session(context_of(h, runner, env), strict=strict, check_syntax=check)
+    return registry.Session(context_of(h, runner, env, base_config=base_config), strict=strict, check_syntax=check)

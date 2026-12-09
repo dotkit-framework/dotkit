@@ -172,7 +172,7 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(c.picked["other"], {"other:.config/nvim", "other:.bashrc"})
 
     def test_screens_show_the_pages(self):
-        p = self.session()
+        p = fake.session(self.h, used_mac(self.h), base_config=fake.SnapshotBase(fake.ROOT))
         c = p.defaults(str(self.h.home / ".dotfiles"))
         by_id = {s.id: s for s in screens.build(p, c, str(self.h.home))}
         runtimes = by_id["runtimes"]
