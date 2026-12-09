@@ -85,7 +85,14 @@ jobs:
         run: nix shell --inputs-from . nixpkgs#zizmor -c zizmor --offline --no-progress --collect=workflows,actions,dependabot .
 
   python:
-    runs-on: macos-26
+    # GitHub enforces fork approval before evaluating this PR-controlled routing.
+    runs-on: &mac-runner >-
+      ${{ vars.DOTKIT_TART_CI == 'true' && github.actor == 'podkovyrin' &&
+          ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+           (github.event_name == 'pull_request' &&
+            github.event.pull_request.head.repo.full_name == github.repository &&
+            github.event.pull_request.user.login == 'podkovyrin')) &&
+          'dotkit-tart' || 'macos-26' }}
     timeout-minutes: 150
     env:
       NIX_CONFIG: flake-registry =
@@ -143,12 +150,10 @@ jobs:
             tests.cli.test_scenarios tests.test_nix_lists tests.core.test_files tests.test_session tests.pkg.test_pkg
 
   e2e:
-    # setup supports macOS 14 and newer. CI covers macOS 26.
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26]
-    runs-on: ${{ matrix.os }}
+    # setup supports macOS 14 and newer. CI covers macOS 26. The name stays
+    # the one of the former matrix job, which branch protection can require.
+    name: e2e (macos-26)
+    runs-on: *mac-runner
     timeout-minutes: 120
     env:
       # Build with this commit instead of the dotkit release that the new
@@ -167,6 +172,23 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - &fresh-mac
+        name: Prepare the Tart test fixture
+        if: runner.environment == 'self-hosted'
+        run: |
+          test ! -e /nix
+          test ! -e ~/.dotfiles
+          sudo -n true
+          grep -qx /usr/local/bin/pwsh /etc/shells ||
+            echo /usr/local/bin/pwsh | sudo tee -a /etc/shells >/dev/null
+
+      - name: Prepare the used-Mac fixture
+        if: runner.environment == 'self-hosted'
+        run: |
+          test -e ~/.bash_profile || echo 'export RUNNER_BASH_PROFILE=1' >~/.bash_profile
+          echo /opt/homebrew/opt/node@24/bin >>"$GITHUB_PATH"
+          command -v pipx >/dev/null || /opt/homebrew/bin/brew install pipx
+
       # The runner image has Homebrew and some dotfiles. Setup must cope.
       - name: Show the runner before setup
         run: |
@@ -183,7 +205,7 @@ jobs:
           # The runner has a ~/.bash_profile. Home Manager must rename it.
           cp ~/.bash_profile "$RUNNER_TEMP/bash_profile-before"
 
-      # The runner image adds pwsh to /etc/shells. nix-darwin does not replace
+      # /etc/shells has pwsh (see above). nix-darwin does not replace
       # a changed file that it does not know, and asks to move it aside. On a
       # Mac with its own /etc/shells, a teammate does the same.
       - name: Move the changed /etc/shells aside
@@ -280,7 +302,7 @@ jobs:
   # the activation fails, it must move them back. Here it fails because the
   # changed /etc/shells of the runner stays. macOS 26 only, to keep CI short.
   e2e-etc:
-    runs-on: macos-26
+    runs-on: *mac-runner
     timeout-minutes: 150
     env:
       DOTKIT_DIR: ${{ github.workspace }}
@@ -291,6 +313,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      - *fresh-mac
 
       # Nix is on the Mac before setup, so the /etc files from before setup
       # have the lines of the Nix installer. The ensure_nix function of setup

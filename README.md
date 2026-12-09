@@ -479,6 +479,24 @@ inputs of `flake.lock` (`.github/dependabot.yml`), after a wait of 7 days.
 `.github/workflows/audit.yml` runs `dotkit audit` of the base each day (see
 Security).
 
+The Mac jobs run on GitHub's `macos-26` runners. To run them on your own
+Mac, first require approval for **all outside collaborators** in the repository's
+Actions settings. Review workflow changes before approving a fork run: approval
+allows the proposed workflow to execute. Register a self-hosted runner with the label `dotkit-tart` that starts each job in a
+fresh Tart VM of macOS 26, then set `DOTKIT_TART_CI=true` in the repository's
+Actions variables. The workflow routes a maintainer's push to `main`, and a
+pull request from a branch of this repository that podkovyrin opened and
+pushed, to Tart. Pull requests from forks and from bots, Dependabot too, stay on
+GitHub's runners. To go back to GitHub's runners, delete the variable. The
+job names stay the same.
+
+The VM must be a fresh Mac like GitHub's image: no Nix and no `~/.dotfiles`,
+sudo without a password, the Command Line Tools (`/usr/bin/python3`,
+`pkgbuild`), Homebrew at `/opt/homebrew` with at least one formula that a user
+installed, Homebrew's `node@24`, and no `mas`, Rectangle, or Maccy.
+On Tart, the E2E jobs add a line to `/etc/shells` to exercise rollback. The
+used-Mac fixture also supplies `pipx` and a `~/.bash_profile`.
+
 The Mac jobs share the patched `mise` package through the GitHub Actions cache.
 A push to `main` or a manual run can populate the cache; pull requests only read it.
 On a miss, the jobs build the package normally. The cache contains Nix packages,
