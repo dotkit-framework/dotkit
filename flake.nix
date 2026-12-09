@@ -129,6 +129,8 @@
         migrate = pkgs.callPackage ./lib/tests.nix { };
       };
 
+      # CI caches the package from the example Mac, including its TLS patch.
+      packages.${system}.ci-mise = example.pkgs.mise;
       formatter.${system} = pkgs.nixfmt;
     };
 }
