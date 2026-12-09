@@ -212,6 +212,7 @@ MISE_COMMANDS = {
     "node": ("node", "npm", "npx"),
     "python": ("python3", "python", "pip3"),
     "ruby": ("ruby", "gem"),
+    "bun": ("bun", "bunx"),
     "uv": ("uv",),
 }
 

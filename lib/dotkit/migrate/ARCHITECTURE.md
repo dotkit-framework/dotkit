@@ -1246,7 +1246,7 @@ The facts this needs:
   merges them into `Facts.mise_commands`, which `leftovers.mise_tools`
   reads. The mise tools with more commands than their name are in
   `catalog.MISE_COMMANDS`: `node`, `npm`, `npx`; `python3`, `python`,
-  `pip3`; `ruby`, `gem`; `uv`.
+  `pip3`; `ruby`, `gem`; `bun`, `bunx`; `uv`.
 - The `shell` scan runs rcparse (pure) at scan time, and lists the
   executables of each existing directory in a carried PATH line.
 - The `leftovers` scan lists the executables of `~/.local/bin`,

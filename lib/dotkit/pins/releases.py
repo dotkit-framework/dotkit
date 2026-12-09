@@ -158,8 +158,9 @@ def _iso(text: str) -> datetime:
 
 
 
-LINES = {"node": 1, "python": 2, "ruby": 2}
+LINES = {"node": 1, "python": 2, "ruby": 2, "bun": 1}
 NOTES = {"node": "https://github.com/nodejs/node/releases/tag/v{v}",
+         "bun": "https://github.com/oven-sh/bun/releases/tag/bun-v{v}",
          "python": "https://www.python.org/downloads/release/python-{nodots}/",
          "ruby": "https://www.ruby-lang.org/en/downloads/releases/"}
 

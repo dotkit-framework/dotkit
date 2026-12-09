@@ -212,7 +212,7 @@ for spec in "git:/etc/profiles/per-user/$user/bin/git" "node:$mise_installs" "py
 done
 
 step 'mise'
-for spec in 'node:v24.' 'python:Python 3.14.'; do
+for spec in 'node:v24.' 'python:Python 3.14.' 'bun:1.'; do
   tool=${spec%%:*} want=${spec#*:}
   out=$(cd "$HOME" && zsh_login "$tool --version") || out=''
   if [[ $out == "$want"* && $(cd "$HOME" && zsh_login "mise which $tool") == "$HOME/.local/share/mise/installs/"* ]]; then
