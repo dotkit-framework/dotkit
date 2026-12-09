@@ -497,10 +497,13 @@ installed, Homebrew's `node@24`, and no `mas`, Rectangle, or Maccy.
 On Tart, the E2E jobs add a line to `/etc/shells` to exercise rollback. The
 used-Mac fixture also supplies `pipx` and a `~/.bash_profile`.
 
-The Mac jobs share the patched `mise` package through the GitHub Actions cache.
-A push to `main` or a manual run can populate the cache; pull requests only read it.
-On a miss, the jobs build the package normally. The cache contains Nix packages,
-not the runner's home directory or the result of setup.
+The Mac jobs evaluate `.#ci-mise.outPath` before building. A Tart guest first
+looks for that exact package in the binary cache copied from the host at
+`/var/tmp/dotkit-mise-seed`. The guest needs no shared host directory.
+Other Macs, and Tart guests without a matching seed, use the GitHub Actions
+cache. Each upload has a unique key; restores match the full Nix store path.
+A push to `main` or a manual run can publish the package. Pull requests only
+read the cache. If neither cache has the package, Nix builds it normally.
 
 The `e2e` job runs `scripts/setup --yes` on a
 fresh macOS 26 runner with `DOTKIT_DIR` set to the commit, so setup creates
