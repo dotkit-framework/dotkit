@@ -98,9 +98,9 @@ ensure_nix() {
   # installed Nix with that one, and a downgrade is not supported. The binary
   # tarball and its hash are the ones that releases.nixos.org/nix/<version>/install
   # downloads for aarch64-darwin.
-  local name='nix-2.35.2-aarch64-darwin'
-  local url="https://releases.nixos.org/nix/nix-2.35.2/$name.tar.xz"
-  local sha256='1695c13aba5afa7c2ecd6dc4a9393f602e7bbc440ed45e81602c831546580ec3'
+  local name='nix-2.36.0-aarch64-darwin'
+  local url="https://releases.nixos.org/nix/nix-2.36.0/$name.tar.xz"
+  local sha256='0e1cadd91de1580f1c5c34d9004b65c6465f0eba055a33c203c305bf68c1e765'
   # Not in $repo: ensure_dotfiles runs later and needs $repo not to exist yet.
   local tarball="$HOME/Library/Caches/dotkit/$name.tar.xz"
   mkdir -p "${tarball%/*}"
