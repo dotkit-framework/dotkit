@@ -1,26 +1,56 @@
 name: Restore the Darwin mise build
-description: Reuse the patched package without caching Nix state or the installed system.
+description: Restore the exact package used by the example Mac, without caching an installed system.
 outputs:
   hit:
-    description: Whether the cache matched
-    value: ${{ steps.cache.outputs.cache-hit }}
+    description: Whether GitHub already has a cache for this store path
+    value: ${{ steps.cache.outputs.cache-matched-key != '' }}
   key:
-    description: Cache key for this build
+    description: Unique key for this upload attempt
     value: ${{ steps.cache.outputs.cache-primary-key }}
+  mise:
+    description: Nix store path to publish after the build
+    value: ${{ steps.package.outputs.mise }}
 runs:
   using: composite
   steps:
-    - id: cache
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        key: mise-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('flake.lock', 'flake.nix', 'nix/darwin.nix') }}
-        path: ${{ runner.temp }}/mise-cache
-
-    - if: steps.cache.outputs.cache-hit == 'true'
+    - id: package
       shell: bash
+      env:
+        RUNNER_KIND: ${{ runner.environment }}
       run: |
         export DOTKIT_SETUP_TEST=1
         source scripts/setup --yes
         ensure_nix
-        sudo "$(find_nix)" --extra-experimental-features nix-command copy \
-          --from "file://$RUNNER_TEMP/mise-cache" --all --no-check-sigs
+        nix=$(find_nix)
+        mise=$("$nix" --extra-experimental-features 'nix-command flakes' eval --raw .#ci-mise.outPath)
+        name=${mise##*/}
+        echo "mise=$mise" >>"$GITHUB_OUTPUT"
+        echo "nix=$nix" >>"$GITHUB_OUTPUT"
+        echo "prefix=mise-v2-$name-" >>"$GITHUB_OUTPUT"
+        seed=/var/tmp/dotkit-mise-seed
+        if [[ $RUNNER_KIND == self-hosted && ! -x $mise/bin/mise && -f $seed/${name%%-*}.narinfo ]]; then
+          sudo "$nix" --extra-experimental-features nix-command copy --no-check-sigs --from "file://$seed" "$mise" ||
+            echo '::warning::Could not import mise from the Tart seed. Trying the GitHub cache.'
+        fi
+        if [[ -x $mise/bin/mise ]]; then
+          echo "mise is in the guest store: $mise"
+          echo 'local=true' >>"$GITHUB_OUTPUT"
+        fi
+
+    - id: cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        key: ${{ steps.package.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: ${{ steps.package.outputs.prefix }}
+        path: ~/.cache/dotkit-ci/mise
+        lookup-only: ${{ steps.package.outputs.local == 'true' }}
+
+    - if: steps.package.outputs.local != 'true' && steps.cache.outputs.cache-matched-key != ''
+      shell: bash
+      env:
+        NIX_BIN: ${{ steps.package.outputs.nix }}
+        MISE_PATH: ${{ steps.package.outputs.mise }}
+      run: |
+        sudo "$NIX_BIN" --extra-experimental-features nix-command copy \
+          --from "file://$HOME/.cache/dotkit-ci/mise" --no-check-sigs "$MISE_PATH"
+        test -x "$MISE_PATH/bin/mise"
