@@ -120,6 +120,13 @@ class ScanTests(Base):
         with self.assertRaises(ValueError):
             self.rows("other")
 
+    def test_each_exact_pin_of_the_base_has_a_release_line(self):
+        tools = releases._mise_toml(Path(__file__).resolve().parents[2])["tools"]
+        exact = {k for k, v in tools.items()
+                 if releases.NUMERIC.fullmatch(v.get("version", "") if isinstance(v, dict) else v)}
+        self.assertLessEqual(exact, set(releases.LINES) & set(releases.NOTES))
+        self.assertIn("bun", exact)
+
     def test_runtime_stays_on_its_line(self):
         r = self.rows()["node"]
         self.assertEqual((r.source, r.path, r.current, r.latest, r.eligible),
