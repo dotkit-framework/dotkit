@@ -22,6 +22,7 @@ The goldens are normalized, so that they do not depend on the machine:
     is <TMP>. The code never prints these, so a ~ in text means the code
     wrote ~ itself, and an absolute path that should have been ~ shows up;
   - the user is "jane" and the hostname is "golden-mac";
+  - the base runtimes are fake.SNAPSHOT_RUNTIME_PINS, not the pins of config/mise.toml;
   - today's date in the report is YYYY-MM-DD;
   - the fake tokens of tests/fake.py are their placeholders (@GH@), so that
     no secret scanner flags the golden files. A placeholder may appear only
@@ -390,7 +391,7 @@ class GoldenTests(unittest.TestCase):
         h = fake.Home()
         self.addCleanup(h.cleanup)
         runner, env = make(h)
-        p = fake.session(h, runner, env, check=check_syntax)
+        p = fake.session(h, runner, env, check=check_syntax, base_config=fake.SnapshotBase(fake.ROOT))
         facts = p.scan()
         self.assertEqual(facts.warnings, [])
         self.assertEqual((facts.identity.user, facts.identity.hostname), (USER, HOSTNAME))
