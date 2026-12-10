@@ -26,23 +26,27 @@ runs:
         name=${mise##*/}
         echo "mise=$mise" >>"$GITHUB_OUTPUT"
         echo "nix=$nix" >>"$GITHUB_OUTPUT"
-        echo "prefix=mise-v2-$name-" >>"$GITHUB_OUTPUT"
+        echo "prefix=mise-v3-$name-" >>"$GITHUB_OUTPUT"
         seed=/var/tmp/dotkit-mise-seed
+        origin=existing-store
         if [[ $RUNNER_KIND == self-hosted && ! -x $mise/bin/mise && -f $seed/${name%%-*}.narinfo ]]; then
+          origin=tart-import
           sudo "$nix" --extra-experimental-features nix-command copy --no-check-sigs --from "file://$seed" "$mise" ||
             echo '::warning::Could not import mise from the Tart seed. Trying the GitHub cache.'
         fi
         if [[ -x $mise/bin/mise ]]; then
-          echo "mise is in the guest store: $mise"
+          echo "mise is in the guest store ($origin): $mise"
           echo 'local=true' >>"$GITHUB_OUTPUT"
+          echo "source=$origin" >>"$GITHUB_OUTPUT"
         fi
 
     - id: cache
+      if: github.event_name != 'pull_request' || steps.package.outputs.local != 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         key: ${{ steps.package.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
         restore-keys: ${{ steps.package.outputs.prefix }}
-        path: ~/.cache/dotkit-ci/mise
+        path: .ci-cache/mise
         lookup-only: ${{ steps.package.outputs.local == 'true' }}
 
     - if: steps.package.outputs.local != 'true' && steps.cache.outputs.cache-matched-key != ''
@@ -52,5 +56,13 @@ runs:
         MISE_PATH: ${{ steps.package.outputs.mise }}
       run: |
         sudo "$NIX_BIN" --extra-experimental-features nix-command copy \
-          --from "file://$HOME/.cache/dotkit-ci/mise" --no-check-sigs "$MISE_PATH"
+          --from "file://$GITHUB_WORKSPACE/.ci-cache/mise" --no-check-sigs "$MISE_PATH"
         test -x "$MISE_PATH/bin/mise"
+
+    - name: Report mise cache source
+      shell: bash
+      env:
+        SOURCE: ${{ steps.package.outputs.source || (steps.cache.outputs.cache-matched-key != '' && 'github-restore') || 'miss' }}
+        MISE_PATH: ${{ steps.package.outputs.mise }}
+      run: |
+        printf 'mise cache: **%s** for `%s`\n' "$SOURCE" "$MISE_PATH" | tee -a "$GITHUB_STEP_SUMMARY"
