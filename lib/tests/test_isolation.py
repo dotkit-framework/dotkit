@@ -444,15 +444,15 @@ class OutputTests(Isolated):
         with crashing(shell, "plan", RuntimeError(f"//registry.npmjs.org/:_authToken=\n{value}")):
             s = self.session()
             plan = s.build(kitchen_sink_choices(s, self.repo))
-        self.assertEqual(plan.failures[0].error, registry.SECRET_LINE)
+        self.assertEqual(plan.failures[0].error, registry.REDACTION_MARKER)
         for where, text in (("report", plan.report), ("summary", "\n".join(plan.summary))):
             self.assertNotIn(value, text, where)
         self.assertEqual(registry.error_text(RuntimeError("a\nb"), ""), "RuntimeError: a b")
         # After the type of the exception, which secrets.line_secret reads as a name too.
-        self.assertEqual(registry.error_text(RuntimeError(f"_authToken= {value}"), ""), registry.SECRET_LINE)
+        self.assertEqual(registry.error_text(RuntimeError(f"_authToken= {value}"), ""), registry.REDACTION_MARKER)
         self.assertNotIn(value, registry.trace_text(RuntimeError(f"_authToken= {value}"), ""))
         error = ValueError(f"bad entry: _authToken={value}")
-        self.assertEqual(registry.error_text(error, ""), registry.SECRET_LINE)
+        self.assertEqual(registry.error_text(error, ""), registry.REDACTION_MARKER)
         self.assertNotIn(value, registry.trace_text(error, ""))
 
     def test_a_long_error_is_cut(self):

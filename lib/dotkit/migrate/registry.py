@@ -96,7 +96,7 @@ ADOPT_LISTS = (("nix/brews.txt", "Homebrew formulae"), ("nix/casks.txt", "Homebr
 # --- Failure text: short, with the home as ~, and masked line by line (ARCHITECTURE.md, section 5)
 
 PACKAGE = Path(__file__).resolve().parent
-SECRET_LINE = "(this line has a secret; not shown)"
+REDACTION_MARKER = "(this line has a secret; not shown)"
 ERROR_LIMIT = 200
 
 
@@ -104,7 +104,7 @@ def masked_lines(text: str, home: str) -> List[str]:
     """The lines of a text with the home as ~, each line with a secret replaced."""
     if home:
         text = text.replace(home, "~")
-    return [SECRET_LINE if secrets.line_secret(line) else line for line in text.splitlines()]
+    return [REDACTION_MARKER if secrets.line_secret(line) else line for line in text.splitlines()]
 
 
 def error_text(e: BaseException, home: str) -> str:
@@ -112,7 +112,7 @@ def error_text(e: BaseException, home: str) -> str:
     text = " ".join(line.strip() for line in masked_lines(f"{type(e).__name__}: {e}", home) if line.strip())
     # The join can make a secret of a name on one line and a value on the next.
     if secrets.line_secret(text):
-        text = SECRET_LINE
+        text = REDACTION_MARKER
     return text if len(text) <= ERROR_LIMIT else text[:ERROR_LIMIT - 1] + "…"
 
 
