@@ -26,7 +26,7 @@ runs:
         name=${mise##*/}
         echo "mise=$mise" >>"$GITHUB_OUTPUT"
         echo "nix=$nix" >>"$GITHUB_OUTPUT"
-        echo "prefix=mise-v2-$name-" >>"$GITHUB_OUTPUT"
+        echo "prefix=mise-v3-$name-" >>"$GITHUB_OUTPUT"
         seed=/var/tmp/dotkit-mise-seed
         origin=existing-store
         if [[ $RUNNER_KIND == self-hosted && ! -x $mise/bin/mise && -f $seed/${name%%-*}.narinfo ]]; then
@@ -46,7 +46,7 @@ runs:
       with:
         key: ${{ steps.package.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
         restore-keys: ${{ steps.package.outputs.prefix }}
-        path: ~/.cache/dotkit-ci/mise
+        path: .ci-cache/mise
         lookup-only: ${{ steps.package.outputs.local == 'true' }}
 
     - if: steps.package.outputs.local != 'true' && steps.cache.outputs.cache-matched-key != ''
@@ -56,7 +56,7 @@ runs:
         MISE_PATH: ${{ steps.package.outputs.mise }}
       run: |
         sudo "$NIX_BIN" --extra-experimental-features nix-command copy \
-          --from "file://$HOME/.cache/dotkit-ci/mise" --no-check-sigs "$MISE_PATH"
+          --from "file://$GITHUB_WORKSPACE/.ci-cache/mise" --no-check-sigs "$MISE_PATH"
         test -x "$MISE_PATH/bin/mise"
 
     - name: Report mise cache source
