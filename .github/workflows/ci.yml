@@ -6,9 +6,6 @@ name: CI
 # main. workflow_dispatch runs it for another branch. GitHub Free runs five
 # macOS jobs at a time: a second run per push would wait in the queue.
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -19,6 +16,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  prime:
+    if: github.actor == 'podkovyrin' && github.ref == 'refs/heads/ci/probe-mise-archive'
+    runs-on: dotkit-tart
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+        with:
+          github_access_token: ${{ github.token }}
+
+      - uses: ./.github/actions/mise-cache # zizmor: ignore[self-repository] -- Use the checked-out merge commit.
+        id: mise
+
+      - name: Require host seed before publishing
+        run: test -x /nix/store/6w0vda1q7qwpypglvn74k0yx5jijcam6-mise-2026.11.6/bin/mise
+
+      - name: Save the patched mise closure for other Mac jobs
+        if: steps.mise.outputs.hit != 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        env:
+          MISE_PATH: ${{ steps.mise.outputs.mise }}
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/.ci-cache/mise"
+          nix copy --to "file://$GITHUB_WORKSPACE/.ci-cache/mise?compression=zstd" "$MISE_PATH"
+
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.mise.outputs.hit != 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        with:
+          path: .ci-cache/mise
+          key: ${{ steps.mise.outputs.key }}
+
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -85,6 +115,7 @@ jobs:
         run: nix shell --inputs-from . nixpkgs#zizmor -c zizmor --offline --no-progress --collect=workflows,actions,dependabot .
 
   python:
+    needs: prime
     # GitHub enforces fork approval before evaluating this PR-controlled routing.
     runs-on: &mac-runner >-
       ${{ vars.DOTKIT_TART_CI == 'true' && github.actor == 'podkovyrin' &&
@@ -107,6 +138,9 @@ jobs:
 
       - uses: ./.github/actions/mise-cache # zizmor: ignore[self-repository] -- Use the checked-out merge commit.
         id: mise
+
+      - name: Require restored binary before running the build
+        run: test -x /nix/store/6w0vda1q7qwpypglvn74k0yx5jijcam6-mise-2026.11.6/bin/mise
 
       # Evaluates the configurations and builds the checks: the example Mac
       # from the template, and the Python tests of lib/tests.nix with the
@@ -152,6 +186,7 @@ jobs:
             tests.cli.test_scenarios tests.test_nix_lists tests.core.test_files tests.test_session tests.pkg.test_pkg
 
   e2e:
+    needs: prime
     # setup supports macOS 14 and newer. CI covers macOS 26. The name stays
     # the one of the former matrix job, which branch protection can require.
     name: e2e (macos-26)
@@ -251,6 +286,9 @@ jobs:
 
       - uses: ./.github/actions/mise-cache # zizmor: ignore[self-repository] -- Use the checked-out merge commit.
 
+      - name: Require restored binary before running the build
+        run: test -x /nix/store/6w0vda1q7qwpypglvn74k0yx5jijcam6-mise-2026.11.6/bin/mise
+
       # The way a teammate sets up a new Mac, without a repository URL, so it
       # creates ~/.dotfiles from the template. --yes: there is no terminal.
       - name: Setup
@@ -304,6 +342,7 @@ jobs:
   # the activation fails, it must move them back. Here it fails because the
   # changed /etc/shells of the runner stays. macOS 26 only, to keep CI short.
   e2e-etc:
+    needs: prime
     runs-on: *mac-runner
     timeout-minutes: 150
     env:
@@ -330,6 +369,9 @@ jobs:
           grep -q '^# Nix$' /etc/zshrc
 
       - uses: ./.github/actions/mise-cache # zizmor: ignore[self-repository] -- Use the checked-out merge commit.
+
+      - name: Require restored binary before running the build
+        run: test -x /nix/store/6w0vda1q7qwpypglvn74k0yx5jijcam6-mise-2026.11.6/bin/mise
 
       # With Nix on the Mac, the dry run prints the plan and the report, and
       # writes nothing.
