@@ -36,17 +36,16 @@
    }
   },
   {
-   "tool": "brew",
+   "tool": "curl",
    "argv": [
-    "info",
-    "--json=v2",
-    "--formula",
-    "dkt-b"
+    "-fsSL",
+    "--max-time",
+    "10",
+    "https://formulae.brew.sh/api/formula/dkt-b.json"
    ],
    "cwd": "@SB/home",
    "env": {
-    "DOTFILES": "@SB/repo",
-    "HOMEBREW_NO_AUTO_UPDATE": "1"
+    "DOTFILES": "@SB/repo"
    }
   },
   {

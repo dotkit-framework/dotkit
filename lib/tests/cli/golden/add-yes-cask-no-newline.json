@@ -13,17 +13,16 @@
  },
  "calls": [
   {
-   "tool": "brew",
+   "tool": "curl",
    "argv": [
-    "info",
-    "--json=v2",
-    "--cask",
-    "dkt-app"
+    "-fsSL",
+    "--max-time",
+    "10",
+    "https://formulae.brew.sh/api/cask/dkt-app.json"
    ],
    "cwd": "@SB/home",
    "env": {
-    "DOTFILES": "@SB/repo",
-    "HOMEBREW_NO_AUTO_UPDATE": "1"
+    "DOTFILES": "@SB/repo"
    }
   },
   {

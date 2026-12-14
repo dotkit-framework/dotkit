@@ -35,6 +35,19 @@
   {
    "tool": "mise",
    "argv": [
+    "latest",
+    "--minimum-release-age",
+    "0s",
+    "dkt-tool"
+   ],
+   "cwd": "@SB/home",
+   "env": {
+    "DOTFILES": "@SB/repo"
+   }
+  },
+  {
+   "tool": "mise",
+   "argv": [
     "tool",
     "--description",
     "dkt-tool"
@@ -73,6 +86,19 @@
    "tool": "mise",
    "argv": [
     "latest",
+    "npm:dkt-cow"
+   ],
+   "cwd": "@SB/home",
+   "env": {
+    "DOTFILES": "@SB/repo"
+   }
+  },
+  {
+   "tool": "mise",
+   "argv": [
+    "latest",
+    "--minimum-release-age",
+    "0s",
     "npm:dkt-cow"
    ],
    "cwd": "@SB/home",

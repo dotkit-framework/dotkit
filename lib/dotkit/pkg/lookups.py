@@ -11,13 +11,14 @@ import json
 import os
 import re
 from dataclasses import dataclass
-from typing import Any, Optional, Union
+from typing import Any, Optional, Tuple, Union
 
 from ..core import nix as nix_mod
 from ..core import proc, ui
 from ..core.env import Env
 
 NIX_FAILED = "nix-failed"
+BREW_API = "https://formulae.brew.sh/api"
 
 
 @dataclass(frozen=True)
@@ -28,6 +29,14 @@ class Found:
     command: str = ""
     # A cask that installs a macOS app: an .app, a .pkg installer, or a suite of apps.
     app: bool = False
+    # mise: the newest release, when the minimum release age holds it back from version.
+    held: str = ""
+
+    @property
+    def shown(self) -> str:
+        """The version for the candidate lists: 0.174.0 (0.177.4 too new)."""
+        version = self.version or "?"
+        return f"{version} ({self.held} too new)" if self.held else version
 
 
 def nix_attr_ok(name: str) -> bool:
@@ -127,15 +136,25 @@ class Lookups:
             return None
         if not any(not b.startswith(("asdf:", "vfox:")) for b in r.value.split()):
             return None
-        latest = self._mise(["latest", name])
-        version = latest.value if latest.ok else ""
-        return Found(version, self.mise_description(name), name)
+        version, held = self._mise_latest(name) or ("", "")
+        return Found(version, self.mise_description(name), name, held=held)
 
-    def mise_spec(self, spec: str) -> Optional[Found]:
-        """Any mise backend spec, for example npm:foo or github:owner/repo."""
+    def _mise_latest(self, spec: str) -> Optional[Tuple[str, str]]:
+        """The release that mise installs, with the minimum release age, and the newest release when the age
+        holds it back. None when `mise latest` fails."""
         latest = self._mise(["latest", spec])
         if not latest.ok:
             return None
+        newest = self._mise(["latest", "--minimum-release-age", "0s", spec])
+        held = newest.value if newest.ok and newest.value and newest.value != latest.value else ""
+        return latest.value, held
+
+    def mise_spec(self, spec: str) -> Optional[Found]:
+        """Any mise backend spec, for example npm:foo or github:owner/repo."""
+        latest = self._mise_latest(spec)
+        if latest is None:
+            return None
+        version, held = latest
         pkg = spec_package(spec)
         command = pkg.rsplit("/", 1)[-1]
         # npm reports the command: npm:@anthropic-ai/claude-code installs claude.
@@ -143,11 +162,22 @@ class Lookups:
             found = self.npm(pkg)
             if found is not None:
                 command = found.command
-        return Found(latest.value, self.mise_description(spec), command)
+        return Found(version, self.mise_description(spec), command, held=held)
 
     def brew(self, kind: str, name: str) -> Optional[Found]:
+        """The Homebrew API first: `brew info` reads the local index, which is as old as the last
+        `brew update`. `brew info` for the names that the API does not serve: taps, aliases, old names."""
         if proc.which("brew") is None or not brew_name_ok(name):
             return None
+        if "/" not in name:
+            r = self._quiet(["curl", "-fsSL", "--max-time", "10", f"{BREW_API}/{kind}/{name}.json"])
+            if r.ok:
+                try:
+                    data = _json(r.out)
+                except ValueError:
+                    data = None
+                if isinstance(data, dict):
+                    return self._brew_found(kind, data)
         r = self._quiet(["brew", "info", "--json=v2", f"--{kind}", name], env={"HOMEBREW_NO_AUTO_UPDATE": "1"})
         if not r.ok:
             return None
@@ -157,18 +187,22 @@ class Lookups:
             return None
         if not isinstance(data, dict):
             return None
+        items = data.get("casks" if kind == "cask" else "formulae") or [{}]
+        return self._brew_found(kind, items[0] if isinstance(items[0], dict) else {})
+
+    @staticmethod
+    def _brew_found(kind: str, c: dict) -> Found:
+        """A cask or formula object, in the same shape from the API and from `brew info --json=v2`."""
         if kind == "cask":
-            items = data.get("casks") or [{}]
-            c = items[0] or {}
             artifacts = [a for a in (c.get("artifacts") or []) if isinstance(a, dict)]
             targets = [a["target"].rsplit("/", 1)[-1] for a in artifacts
                        if "binary" in a and isinstance(a.get("target"), str)]
             app = any(k in a for a in artifacts for k in ("app", "pkg", "suite"))
             return Found(ui.one_line(c.get("version")), ui.one_line(c.get("desc")), ui.one_line(targets[0] if targets else None),
                          app)
-        items = data.get("formulae") or [{}]
-        f = items[0] or {}
-        return Found(ui.one_line((f.get("versions") or {}).get("stable")), ui.one_line(f.get("desc")), ui.one_line(f.get("name")))
+        versions = c.get("versions")
+        return Found(ui.one_line(versions.get("stable") if isinstance(versions, dict) else None), ui.one_line(c.get("desc")),
+                     ui.one_line(c.get("name")))
 
     def npm(self, name: str) -> Optional[Found]:
         """Only packages that install a command."""

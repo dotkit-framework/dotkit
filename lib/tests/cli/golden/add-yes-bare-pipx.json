@@ -23,6 +23,19 @@
   {
    "tool": "mise",
    "argv": [
+    "latest",
+    "--minimum-release-age",
+    "0s",
+    "pipx:dkt-py"
+   ],
+   "cwd": "@SB/home",
+   "env": {
+    "DOTFILES": "@SB/repo"
+   }
+  },
+  {
+   "tool": "mise",
+   "argv": [
     "tool",
     "--description",
     "pipx:dkt-py"

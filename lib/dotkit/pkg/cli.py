@@ -29,7 +29,7 @@ def print_candidates(c: Candidates, selected: Optional[Selection]) -> None:
         mark = ui.paint("✓", "ok") if chosen else " "
         desc = found.description if width is None else ui.cut(found.description, width)
         spec = ui.paint(ui.pad(c.spec_of(key), 30), "name" if chosen else "dim")
-        ui.out(f"  {mark} {spec} {ui.paint(ui.pad(found.version or '?', 14), 'dim')} {ui.paint(desc, 'dim')}")
+        ui.out(f"  {mark} {spec} {ui.paint(ui.pad(found.shown, 14), 'dim')} {ui.paint(desc, 'dim')}")
 
 
 def _arrow(spec: str, file: str, role: str = "added") -> str:
@@ -154,7 +154,7 @@ class Pkg:
         if outcome.ok:
             keys.remove(outcome.selection.key)
             keys.insert(0, outcome.selection.key)
-        rows = [picker.Row(c.spec_of(k).split(":", 1)[0], c.found[k].version, c.found[k].description,
+        rows = [picker.Row(c.spec_of(k).split(":", 1)[0], c.found[k].shown, c.found[k].description,
                            picker.REGISTRY_NOTE if k in ("npm", "pypi") else "") for k in keys]
         index = picker.ask(tool, rows)
         if index is None:

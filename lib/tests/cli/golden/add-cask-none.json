@@ -10,6 +10,19 @@
  "files": {},
  "calls": [
   {
+   "tool": "curl",
+   "argv": [
+    "-fsSL",
+    "--max-time",
+    "10",
+    "https://formulae.brew.sh/api/cask/dkt-none.json"
+   ],
+   "cwd": "@SB/home",
+   "env": {
+    "DOTFILES": "@SB/repo"
+   }
+  },
+  {
    "tool": "brew",
    "argv": [
     "info",

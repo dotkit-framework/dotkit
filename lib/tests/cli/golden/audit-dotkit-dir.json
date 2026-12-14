@@ -52,6 +52,18 @@
   {
    "tool": "brew",
    "argv": [
+    "update",
+    "--quiet"
+   ],
+   "cwd": "@SB/home",
+   "env": {
+    "DOTFILES": "@SB/repo",
+    "DOTKIT_DIR": "@SB/checkout"
+   }
+  },
+  {
+   "tool": "brew",
+   "argv": [
     "vulns",
     "--json",
     "--deps",

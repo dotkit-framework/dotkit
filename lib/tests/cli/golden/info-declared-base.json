@@ -14,6 +14,32 @@
     "-fsSL",
     "--max-time",
     "10",
+    "https://formulae.brew.sh/api/cask/ripgrep.json"
+   ],
+   "cwd": "@SB/home",
+   "env": {
+    "DOTFILES": "@SB/repo"
+   }
+  },
+  {
+   "tool": "curl",
+   "argv": [
+    "-fsSL",
+    "--max-time",
+    "10",
+    "https://formulae.brew.sh/api/formula/ripgrep.json"
+   ],
+   "cwd": "@SB/home",
+   "env": {
+    "DOTFILES": "@SB/repo"
+   }
+  },
+  {
+   "tool": "curl",
+   "argv": [
+    "-fsSL",
+    "--max-time",
+    "10",
     "https://pypi.org/pypi/ripgrep/json"
    ],
    "cwd": "@SB/home",
@@ -78,17 +104,16 @@
    }
   },
   {
-   "tool": "brew",
+   "tool": "mise",
    "argv": [
-    "info",
-    "--json=v2",
-    "--formula",
+    "latest",
+    "--minimum-release-age",
+    "0s",
     "ripgrep"
    ],
    "cwd": "@SB/home",
    "env": {
-    "DOTFILES": "@SB/repo",
-    "HOMEBREW_NO_AUTO_UPDATE": "1"
+    "DOTFILES": "@SB/repo"
    }
   },
   {
