@@ -62,6 +62,16 @@ def report(data: dict) -> Part:
     return part
 
 
+def _update(exe: str) -> str:
+    """`brew update` once, so that brew vulns and the fix versions see the current formulae. The error when it
+    fails: the audit then uses the index of the last update."""
+    r = proc.run([exe, "update", "--quiet"], stdout=proc.CAPTURE, stderr=proc.STDOUT)
+    if r.ok:
+        return ""
+    last = r.out.strip().split("\n")[-1] if r.out.strip() else f"exit code {r.code}"
+    return f"Homebrew: brew update failed ({last}), so the formulae are checked with the Homebrew index of the last update."
+
+
 def collect(ctx) -> Part:
     r = Nix(ctx.env).brewfile()
     if not r.ok:
@@ -74,6 +84,7 @@ def collect(ctx) -> Part:
     exe = proc.which("brew") or str(ctx.system("/opt/homebrew/bin/brew"))
     if not os.access(exe, os.X_OK):
         return Part(tap_items, error="Homebrew: brew is not installed, so the formulae are not checked.")
+    stale = _update(exe)
     with tempfile.TemporaryDirectory(prefix="dotkit-audit.") as tmp:
         brewfile = Path(tmp) / "Brewfile"
         brewfile.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -93,6 +104,7 @@ def collect(ctx) -> Part:
         return Part(tap_items, error=error)
     part = report(data)
     part.items = tap_items + part.items
+    part.error = stale
     if part.findings:
         _fix_status(exe, part.findings)
     return part

@@ -271,7 +271,15 @@ def brew_vulns(findings: list = (), skipped: list = (), checked: int = 1) -> Lis
                                              for i, s, t in vulns], "patched": []} for f, v, vulns in findings],
            "skipped_formulae": list(skipped), "checked": checked, "complete": not skipped,
            "outdated_without_sbom": [], "unscanned_formulae": {}}
-    return [_r("brew", r"^vulns --json --deps --brewfile=", json.dumps(out), exit=1 if findings or skipped else 0)]
+    return brew_update() + [_r("brew", r"^vulns --json --deps --brewfile=", json.dumps(out),
+                                exit=1 if findings or skipped else 0)]
+
+
+def brew_update(ok: bool = True) -> List[dict]:
+    """`brew update --quiet`, which the audit runs before brew vulns."""
+    if ok:
+        return [_r("brew", r"^update --quiet$")]
+    return [_r("brew", r"^update --quiet$", "fatal: unable to access 'https://github.com/Homebrew/brew/'\n", exit=1)]
 
 
 OSV = "https://api.osv.dev/v1"

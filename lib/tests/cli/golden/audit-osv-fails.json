@@ -36,6 +36,17 @@
   {
    "tool": "brew",
    "argv": [
+    "update",
+    "--quiet"
+   ],
+   "cwd": "@SB/home",
+   "env": {
+    "DOTFILES": "@SB/repo"
+   }
+  },
+  {
+   "tool": "brew",
+   "argv": [
     "vulns",
     "--json",
     "--deps",
