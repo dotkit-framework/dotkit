@@ -1,7 +1,8 @@
 """Rules of the fake tools (fakebin.py) for the scenarios, with the output formats of the real tools.
 
 Each function returns a list of rules. The JSON shapes come from real output:
-brew 5 (`brew info --json=v2`, `brew outdated --json=v2`), mise 2026.10
+brew 5 (`brew info --json=v2`, `brew outdated --json=v2`), the Homebrew API
+(formulae.brew.sh/api/cask|formula/NAME.json), mise 2026.10
 (`registry`, `latest`, `tool --description`, `outdated --json`, `which`), the
 npm and PyPI registries, mas 7, and nix 2.35.
 """
@@ -122,15 +123,27 @@ def apply_ok() -> List[dict]:
 
 # --- Homebrew
 
-def formula(name: str, version: str = "1.0", desc: str = "") -> List[dict]:
-    out = {"formulae": [{"name": name, "desc": desc, "versions": {"stable": version, "head": None, "bottle": True}}],
-           "casks": []}
+BREW_API = "https://formulae.brew.sh/api"
+
+
+def _brew_api(kind: str, name: str, item: dict) -> List[dict]:
+    """The Homebrew API, the source of the add lookups: the same object as an item of `brew info --json=v2`."""
+    return [_r("curl", rf"^-fsSL --max-time 10 {re.escape(f'{BREW_API}/{kind}/{name}.json')}$", json.dumps(item))]
+
+
+def formula(name: str, version: str = "1.0", desc: str = "", info: bool = False) -> List[dict]:
+    """The Homebrew API, or `brew info --json=v2` with info=True: a tap, an alias, or an old name."""
+    item = {"name": name, "desc": desc, "versions": {"stable": version, "head": None, "bottle": True}}
+    if not info:
+        return _brew_api("formula", name, item)
+    out = {"formulae": [item], "casks": []}
     return [_r("brew", rf"^info --json=v2 --formula {re.escape(name)}$", json.dumps(out))]
 
 
 def cask(name: str, version: str = "1.0", desc: str = "", app: Optional[str] = None,
-         binary: Optional[str] = None, pkg: bool = False) -> List[dict]:
-    """A cask with an app (app="Zed.app"), a .pkg installer, and/or a command (binary="zed")."""
+         binary: Optional[str] = None, pkg: bool = False, info: bool = False) -> List[dict]:
+    """A cask with an app (app="Zed.app"), a .pkg installer, and/or a command (binary="zed"). From the
+    Homebrew API, or from `brew info --json=v2` with info=True."""
     artifacts: list = [{"uninstall": [{"quit": f"com.example.{name}"}]}]
     if app:
         artifacts.append({"app": [app], "target": f"/Applications/{app}"})
@@ -139,7 +152,10 @@ def cask(name: str, version: str = "1.0", desc: str = "", app: Optional[str] = N
     if binary:
         artifacts.append({"binary": [f"bin/{binary}"], "target": f"/opt/homebrew/bin/{binary}"})
     artifacts.append({"zap": [{"trash": [f"~/Library/Caches/{name}"]}]})
-    out = {"formulae": [], "casks": [{"token": name, "version": version, "desc": desc, "artifacts": artifacts}]}
+    item = {"token": name, "version": version, "desc": desc, "artifacts": artifacts}
+    if not info:
+        return _brew_api("cask", name, item)
+    out = {"formulae": [], "casks": [item]}
     return [_r("brew", rf"^info --json=v2 --cask {re.escape(name)}$", json.dumps(out))]
 
 
@@ -157,19 +173,26 @@ def brew(pattern: str, stdout: str = "", **kw) -> List[dict]:
 
 # --- mise
 
-def mise_tool(name: str, backends: str, latest: Optional[str] = "1.0", desc: str = "[none]") -> List[dict]:
-    """A tool of the mise registry: `mise registry`, `mise latest`, `mise tool --description`."""
+def _mise_latest(spec: str, latest: str, newest: Optional[str]) -> List[dict]:
+    """`mise latest SPEC` with the minimum release age, and without it: newest, else latest."""
+    return [_r("mise", rf"^latest {re.escape(spec)}$", latest + "\n"),
+            _r("mise", rf"^latest --minimum-release-age 0s {re.escape(spec)}$", (newest or latest) + "\n")]
+
+
+def mise_tool(name: str, backends: str, latest: Optional[str] = "1.0", desc: str = "[none]",
+              newest: Optional[str] = None) -> List[dict]:
+    """A tool of the mise registry: `mise registry`, `mise latest`, `mise tool --description`. newest: a
+    release that the minimum release age holds back."""
     rules = [_r("mise", rf"^registry {re.escape(name)}$", backends + "\n"),
              _r("mise", rf"^tool --description {re.escape(name)}$", desc + "\n")]
     if latest is not None:
-        rules.append(_r("mise", rf"^latest {re.escape(name)}$", latest + "\n"))
+        rules += _mise_latest(name, latest, newest)
     return rules
 
 
-def mise_spec(spec: str, latest: str = "1.0", desc: str = "[none]") -> List[dict]:
+def mise_spec(spec: str, latest: str = "1.0", desc: str = "[none]", newest: Optional[str] = None) -> List[dict]:
     """Any mise backend spec: `mise latest SPEC` and `mise tool --description SPEC`."""
-    return [_r("mise", rf"^latest {re.escape(spec)}$", latest + "\n"),
-            _r("mise", rf"^tool --description {re.escape(spec)}$", desc + "\n")]
+    return _mise_latest(spec, latest, newest) + [_r("mise", rf"^tool --description {re.escape(spec)}$", desc + "\n")]
 
 
 def mise_which(bin: str, path: str) -> List[dict]:

@@ -16,6 +16,32 @@
     "-fsSL",
     "--max-time",
     "10",
+    "https://formulae.brew.sh/api/cask/dkt-a.json"
+   ],
+   "cwd": "@SB/home",
+   "env": {
+    "DOTFILES": "@SB/repo"
+   }
+  },
+  {
+   "tool": "curl",
+   "argv": [
+    "-fsSL",
+    "--max-time",
+    "10",
+    "https://formulae.brew.sh/api/formula/dkt-a.json"
+   ],
+   "cwd": "@SB/home",
+   "env": {
+    "DOTFILES": "@SB/repo"
+   }
+  },
+  {
+   "tool": "curl",
+   "argv": [
+    "-fsSL",
+    "--max-time",
+    "10",
     "https://pypi.org/pypi/dkt-a/json"
    ],
    "cwd": "@SB/home",

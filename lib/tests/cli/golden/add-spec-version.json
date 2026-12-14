@@ -21,6 +21,19 @@
    }
   },
   {
+   "tool": "mise",
+   "argv": [
+    "latest",
+    "--minimum-release-age",
+    "0s",
+    "npm:@scope/dkt-pkg@1.2.3"
+   ],
+   "cwd": "@SB/home",
+   "env": {
+    "DOTFILES": "@SB/repo"
+   }
+  },
+  {
    "tool": "curl",
    "argv": [
     "-fsSL",

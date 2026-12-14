@@ -35,6 +35,20 @@
   {
    "tool": "mise",
    "argv": [
+    "latest",
+    "--minimum-release-age",
+    "0s",
+    "dkt-tool"
+   ],
+   "cwd": "@SB/home",
+   "env": {
+    "DOTFILES": "@SB/repo",
+    "MISE_DATA_DIR": "@SB/home/mise"
+   }
+  },
+  {
+   "tool": "mise",
+   "argv": [
     "tool",
     "--description",
     "dkt-tool"

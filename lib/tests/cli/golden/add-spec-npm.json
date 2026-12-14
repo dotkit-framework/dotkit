@@ -21,6 +21,19 @@
    }
   },
   {
+   "tool": "mise",
+   "argv": [
+    "latest",
+    "--minimum-release-age",
+    "0s",
+    "npm:dkt-cow"
+   ],
+   "cwd": "@SB/home",
+   "env": {
+    "DOTFILES": "@SB/repo"
+   }
+  },
+  {
    "tool": "curl",
    "argv": [
     "-fsSL",
