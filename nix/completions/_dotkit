@@ -60,7 +60,7 @@ _dotkit() {
         own)
           _arguments $dry_run $yes $help \
             '--release[give the files back to the base]' \
-            '*:base config file:(herdr starship pnpm gemrc bunfig editorconfig ~/.config/git/ignore)' && ret=0 ;;
+            '*:base config file:(starship pnpm gemrc bunfig editorconfig ~/.config/git/ignore)' && ret=0 ;;
         audit)
           _arguments $help \
             '--json[print the report as JSON]' \

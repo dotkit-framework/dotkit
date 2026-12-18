@@ -540,6 +540,5 @@ def _base_example(target: str) -> str:
         ".bunfig.toml": "the 7-day wait for new releases",
         "Library/Preferences/pnpm/config.yaml": "the 7-day wait for new releases",
         ".editorconfig": "the defaults for indentation and line ends",
-        ".config/herdr/config.toml": "the Git status plugin",
         ".config/git/ignore": "the local files of coding agents",
     }.get(target, "its defaults")

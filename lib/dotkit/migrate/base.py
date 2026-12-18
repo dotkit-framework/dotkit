@@ -37,7 +37,6 @@ LINKS: tuple[Link, ...] = (
     Link(".config/git/config", "config/gitconfig", ".gitconfig", "config/gitconfig"),
     Link(".config/git/ignore", "config/gitignore", None, "config/git/ignore"),
     Link(".config/ghostty/config", "config/ghostty.conf", ".config/ghostty/config.local", "config/ghostty.conf"),
-    Link(".config/herdr/config.toml", "config/herdr.toml", None, "config/herdr.toml"),
     Link(".config/starship.toml", "config/starship.toml", None, "config/starship.toml"),
     Link(".gemrc", "config/gemrc", None, "config/gemrc"),
     Link(".bunfig.toml", "config/bunfig.toml", None, "config/bunfig.toml"),
@@ -88,17 +87,12 @@ def tool_path(home: str, user: str) -> list[str]:
     return [home + d[1:] if d.startswith("~/") else d.replace("<user>", user) for d in TOOL_PATH]
 
 
-# Every target that the base links. nix/home.nix has these and the herdr
-# scripts; tests/test_base.py compares the two.
+# Every target that the base links. nix/home.nix has these;
+# tests/test_base.py compares the two.
 BASE_TARGETS = frozenset(
     [link.target for link in LINKS]
     + list(SHELL_LAYERS)
     + [
-        ".config/herdr/git-status.py",
-        ".config/herdr/git-status.sh",
-        ".config/herdr/process-name.bash",
-        ".config/herdr/process-name.sh",
-        ".config/herdr/process-name.zsh",
         ".config/mise/conf.d/dotkit.toml",
         ".local/share/dotkit",
     ]
@@ -109,7 +103,7 @@ BASE_TARGETS = frozenset(
 # ~/.config/uv as well. Other entries are yours. Home Manager links files into
 # direnv (nix-direnv) and zsh (the zsh setup).
 BASE_CONFIG_DIRS = frozenset({
-    "git", "ghostty", "herdr", "mise", "starship.toml", "uv", "zsh", "direnv", "home-manager", "nix",
+    "git", "ghostty", "mise", "starship.toml", "uv", "zsh", "direnv", "home-manager", "nix",
 })
 
 # Homebrew formula names for tools of the base whose Nix or mise name differs.

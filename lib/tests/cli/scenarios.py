@@ -257,22 +257,22 @@ OWN_HOME_NIX = ('{\n  imports = [ ./shell.nix ];\n\n  dotkit.links = {\n    ".zs
 OWN_FILES = {
     "repo/nix/home.nix": OWN_HOME_NIX,
     "repo/config/my-starship.toml": "mine\n",
-    "dotkit/config/herdr.toml": "# dotkit base. herdr reads one\n# config file.\n\nonboarding = false\n",
+    "dotkit/config/bunfig.toml": "# dotkit base. bun reads one\n# config file.\n\n[install]\nexact = true\n",
     "dotkit/config/starship.toml": "# starship base\n",
     "dotkit/config/gemrc": "gem: --no-document\n",
     "dotkit/config/zsh/zshrc": "",
     "dotkit/config/gitconfig": "",
     "dotkit/config/gitignore": "",
-    "dotkit/scripts/herdr/git-status.sh": "",
+    "dotkit/scripts/example/helper.sh": "",
 }
 
 
 def own_manifest(links: Optional[dict] = None) -> str:
     """The manifest of the configuration, as `nix eval` prints it."""
-    base = {".config/herdr/config.toml": "dotkit/config/herdr.toml", ".config/starship.toml": "dotkit/config/starship.toml",
+    base = {".bunfig.toml": "dotkit/config/bunfig.toml", ".config/starship.toml": "dotkit/config/starship.toml",
             ".gemrc": "dotkit/config/gemrc", ".zshrc": "dotkit/config/zsh/zshrc",
             ".config/git/config": "dotkit/config/gitconfig", ".config/git/ignore": "dotkit/config/gitignore",
-            ".config/herdr/git-status.sh": "dotkit/scripts/herdr/git-status.sh"}
+            ".config/example/helper.sh": "dotkit/scripts/example/helper.sh"}
     mine = {".zshrc.local": "repo/config/zsh/zshrc", ".config/starship.toml": "repo/config/my-starship.toml",
             **(links or {})}
     return manifest(base, mine, {".zshrc": ".zshrc.local", ".config/git/config": ".gitconfig"})
@@ -288,34 +288,34 @@ def own() -> List[S]:
                                                  '  dotkit.links.".config/starship.toml" = "config/my-starship.toml";\n'
                                                  '  home.stateVersion = "26.05";\n}\n'}
     return [
-        S("own-dry-run", ["own", "-n", "herdr", "~/.gemrc", ".config/herdr/config.toml"], rules=eval_manifest(),
+        S("own-dry-run", ["own", "-n", "bunfig", "~/.gemrc", ".bunfig.toml"], rules=eval_manifest(),
           files=OWN_FILES, rows=["Ow1", "Ow2", "Ow3", "Ow8"]),
-        S("own-yes", ["own", "-y", "herdr"], rules=ok, files=OWN_FILES, rows=["Ow3", "Ow4", "Ow9"]),
-        S("own-two", ["own", "-y", "herdr", "gemrc"], rules=ok, files=OWN_FILES, rows=["Ow8", "Ow9"]),
-        S("own-acknowledged", ["own", "-y", "herdr"], rules=ok, rows=["Ow9", "Ov7"],
-          files={**OWN_FILES, MANIFEST: manifest({".config/herdr/config.toml": "dotkit/config/herdr.toml"},
-                                                 {".config/herdr/config.toml": "repo/config/herdr.toml"})}),
+        S("own-yes", ["own", "-y", "bunfig"], rules=ok, files=OWN_FILES, rows=["Ow3", "Ow4", "Ow9"]),
+        S("own-two", ["own", "-y", "bunfig", "gemrc"], rules=ok, files=OWN_FILES, rows=["Ow8", "Ow9"]),
+        S("own-acknowledged", ["own", "-y", "bunfig"], rules=ok, rows=["Ow9", "Ov7"],
+          files={**OWN_FILES, MANIFEST: manifest({".bunfig.toml": "dotkit/config/bunfig.toml"},
+                                                 {".bunfig.toml": "repo/config/bunfig.toml"})}),
         S("own-null", ["own", "gemrc"], rules=eval_manifest({".gemrc": None}), files=OWN_FILES, rows=["Ow5"]),
         S("own-dotted", ["own", "-y", "~/.gemrc"], rules=ok, files=dotted, rows=["Ow2", "Ow4"]),
-        S("own-no-links", ["own", "herdr"], rules=eval_manifest(), rows=["Ow4", "Ow8"],
+        S("own-no-links", ["own", "bunfig"], rules=eval_manifest(), rows=["Ow4", "Ow8"],
           files={**OWN_FILES, "repo/nix/home.nix": "{ }\n"}),
-        S("own-refused", ["own", "-n", ".zshrc", "~/.config/git/config", "~/.config/herdr/git-status.sh", "~/.npmrc",
+        S("own-refused", ["own", "-n", ".zshrc", "~/.config/git/config", "~/.config/example/helper.sh", "~/.npmrc",
                           "~/.vimrc", "zsh", "git"], rules=eval_manifest(), files=OWN_FILES,
           rows=["Ow2", "Ow5", "Ow8"]),
         S("own-already", ["own", "starship", "~/.zshrc.local"], rules=eval_manifest(), files=OWN_FILES, rows=["Ow6"]),
-        S("own-copy-exists", ["own", "herdr"], rules=eval_manifest(),
-          files={**OWN_FILES, "repo/config/herdr.toml": "x\n"}, rows=["Ow3"]),
-        S("own-no-terminal", ["own", "herdr"], rules=eval_manifest(), files=OWN_FILES, rows=["Ow8", "Q1"]),
-        S("own-tty-no", ["own", "herdr"], rules=eval_manifest(), files=OWN_FILES, tty="n\n", rows=["Ow8"]),
-        S("own-build-fails", ["own", "-y", "herdr"], rules=eval_manifest() + fx.build(fails=True), files=OWN_FILES,
+        S("own-copy-exists", ["own", "bunfig"], rules=eval_manifest(),
+          files={**OWN_FILES, "repo/config/bunfig.toml": "x\n"}, rows=["Ow3"]),
+        S("own-no-terminal", ["own", "bunfig"], rules=eval_manifest(), files=OWN_FILES, rows=["Ow8", "Q1"]),
+        S("own-tty-no", ["own", "bunfig"], rules=eval_manifest(), files=OWN_FILES, tty="n\n", rows=["Ow8"]),
+        S("own-build-fails", ["own", "-y", "bunfig"], rules=eval_manifest() + fx.build(fails=True), files=OWN_FILES,
           rows=["Ow9"]),
-        S("own-eval-fails", ["own", "herdr"], rules=fx.nix_eval_fails(), files=OWN_FILES, rows=["Ow1"]),
-        S("own-bad-manifest", ["own", "herdr"], rules=eval_manifest(text="{}"), files=OWN_FILES, rows=["Ow1"]),
+        S("own-eval-fails", ["own", "bunfig"], rules=fx.nix_eval_fails(), files=OWN_FILES, rows=["Ow1"]),
+        S("own-bad-manifest", ["own", "bunfig"], rules=eval_manifest(text="{}"), files=OWN_FILES, rows=["Ow1"]),
         S("own-release", ["own", "-y", "--release", "starship"], rules=ok, files=OWN_FILES, rows=["Ow7", "Ow9"]),
         S("own-release-dotted-null", ["own", "-y", "--release", "~/.gemrc"], rules=eval_manifest({".gemrc": None})
           + fx.build_once() + fx.apply_ok(), rows=["Ow7"],
           files={**OWN_FILES, "repo/nix/home.nix": '{\n  dotkit.links.".gemrc" = null; # off\n}\n'}),
-        S("own-release-not-owned", ["own", "--release", "herdr", "~/.vimrc"], rules=eval_manifest(), files=OWN_FILES,
+        S("own-release-not-owned", ["own", "--release", "bunfig", "~/.vimrc"], rules=eval_manifest(), files=OWN_FILES,
           rows=["Ow7"]),
         S("own-release-no-line", ["own", "--release", "starship"], rules=eval_manifest(), rows=["Ow7"],
           files={**OWN_FILES, "repo/nix/home.nix": "{ }\n"}),

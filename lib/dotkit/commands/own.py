@@ -2,8 +2,7 @@
 
 Only the base files that are the one file of their tool can be owned: a
 copy goes to config/ of the repository, and a link in dotkit.links replaces
-the base link. The tool can then save its own changes there, for example
-the theme of herdr. A base file that its tool reads before a file of yours
+the base link. You and the tool can then change the copy. A base file that its tool reads before a file of yours
 (dotkit.layers: zsh, git, Ghostty, mise) cannot be owned: set what you need
 in that file. Scripts of the base cannot be owned either.
 
@@ -45,7 +44,7 @@ class Change:
 
 def resolve(arg: str, manifest: Manifest, home: Path) -> List[str]:
     """The home-relative targets of an argument: a path (~/x, an absolute path in the home, or .config/x),
-    or a name of a base file (herdr, starship, gemrc)."""
+    or a name of a base file (starship, gemrc)."""
     if arg.startswith("~/"):
         return [arg[2:]]
     if arg.startswith("/"):

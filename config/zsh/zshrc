@@ -37,8 +37,6 @@ fix_tty_enter_key
 ZSH_HIGHLIGHT_HIGHLIGHTERS=(main brackets)
 ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE="fg=243,underline"
 
-[[ -r ~/.config/herdr/process-name.zsh ]] && source ~/.config/herdr/process-name.zsh
-
 # pnpm completion, from `pnpm completion zsh`. There is no global pnpm: each
 # project supplies one (mise or a Nix dev shell). The function asks the pnpm on
 # PATH at completion time, so it works with every project release. When pnpm

@@ -2,12 +2,12 @@
  "argv": [
   "own",
   "--release",
-  "herdr",
+  "bunfig",
   "~/.vimrc"
  ],
  "exit": 1,
  "stdout": "",
- "stderr": "dotkit: herdr: ~/.config/herdr/config.toml is not a base file that you own.\ndotkit: ~/.vimrc: ~/.vimrc is not a config file of the dotkit base.\ndotkit: nothing changed. Fix the errors above, then run the command again.\n",
+ "stderr": "dotkit: bunfig: ~/.bunfig.toml is not a base file that you own.\ndotkit: ~/.vimrc: ~/.vimrc is not a config file of the dotkit base.\ndotkit: nothing changed. Fix the errors above, then run the command again.\n",
  "files": {},
  "calls": [
   {

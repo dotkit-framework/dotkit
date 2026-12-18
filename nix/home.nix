@@ -134,12 +134,6 @@ in
         ".config/git/ignore" = "config/gitignore";
         # Ghostty then reads ~/.config/ghostty/config.local, which wins.
         ".config/ghostty/config" = "config/ghostty.conf";
-        ".config/herdr/config.toml" = "config/herdr.toml";
-        ".config/herdr/git-status.py" = "scripts/herdr/git-status.py";
-        ".config/herdr/git-status.sh" = "scripts/herdr/git-status.sh";
-        ".config/herdr/process-name.bash" = "scripts/herdr/process-name.bash";
-        ".config/herdr/process-name.sh" = "scripts/herdr/process-name.sh";
-        ".config/herdr/process-name.zsh" = "scripts/herdr/process-name.zsh";
         # mise reads conf.d and ~/.config/mise/config.toml. `mise use -g` writes the latter.
         ".config/mise/conf.d/dotkit.toml" = "config/mise.toml";
         ".config/starship.toml" = "config/starship.toml";

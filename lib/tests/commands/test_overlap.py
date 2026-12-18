@@ -92,12 +92,12 @@ class AcknowledgeTests(Sandbox):
 
     def test_acknowledge(self):
         from dotkit.commands.own import HEADER
-        self.write("dotkit/config/herdr.toml", "# dotkit base. herdr reads one\n# config file.\n\na = 1\n")
-        self.write("repo/config/herdr.toml", HEADER + "\na = 1\n")
+        self.write("dotkit/config/bunfig.toml", "# dotkit base. bun reads one\n# config file.\n\na = 1\n")
+        self.write("repo/config/bunfig.toml", HEADER + "\na = 1\n")
         self.write("repo/nix/packages.txt", "fd\n")
-        self.manifest({".config/herdr/config.toml": "dotkit/config/herdr.toml"},
-                      {".config/herdr/config.toml": "repo/config/herdr.toml"})
-        overlap.acknowledge(self.env, self.system, ["link:.config/herdr/config.toml"])
+        self.manifest({".bunfig.toml": "dotkit/config/bunfig.toml"},
+                      {".bunfig.toml": "repo/config/bunfig.toml"})
+        overlap.acknowledge(self.env, self.system, ["link:.bunfig.toml"])
         err = io.StringIO()
         with mock.patch.object(overlap.ui, "note", lambda text: err.write(text + "\n")):
             overlap.report(self.env, self.system, dry_run=True)
@@ -137,7 +137,7 @@ class CompareTests(Sandbox):
 
     def test_the_headers_do_not_count(self):
         """An owned copy that only has the header of dotkit own is the same as the base file (Ov4)."""
-        self.assertEqual(self.compare("# dotkit base. herdr reads one\n# config file.\n\na = 1\n",
+        self.assertEqual(self.compare("# dotkit base. bun reads one\n# config file.\n\na = 1\n",
                                       "# From the dotkit base (dotkit own). After a dotkit upgrade, dotkit doctor "
                                       "shows\n# how this file differs from the base file.\n\na = 1\n").kind, "same")
         self.assertEqual(self.compare("# mine\na = 1\n", "a = 1\n").kind, "diff")
@@ -176,8 +176,8 @@ class ResolveTests(unittest.TestCase):
 
     def test_resolve(self):
         from dotkit.commands import own
-        m = Manifest.parse(json.loads(fx.manifest({".config/herdr/config.toml": "dotkit/config/herdr.toml",
-                                                   ".config/herdr/git-status.sh": "dotkit/scripts/herdr/git-status.sh",
+        m = Manifest.parse(json.loads(fx.manifest({".config/starship.toml": "dotkit/config/starship.toml",
+                                                   ".config/example/helper.sh": "dotkit/scripts/example/helper.sh",
                                                    ".bunfig.toml": "dotkit/config/bunfig.toml",
                                                    ".gemrc": "dotkit/config/gemrc"}, {}, root="/d")))
         home = Path("/Users/jane")
@@ -185,10 +185,10 @@ class ResolveTests(unittest.TestCase):
         self.assertEqual(own.resolve("/Users/jane/x/../.gemrc", m, home), [".gemrc"])
         self.assertEqual(own.resolve("/etc/gemrc", m, home), ["/etc/gemrc"])
         self.assertEqual(own.resolve("~/.config/x", m, home), [".config/x"])
-        self.assertEqual(own.resolve("herdr", m, home), [".config/herdr/config.toml"])
+        self.assertEqual(own.resolve("starship", m, home), [".config/starship.toml"])
         self.assertEqual(own.resolve("bunfig", m, home), [".bunfig.toml"])
         self.assertEqual(own.resolve("bunfig.toml", m, home), [".bunfig.toml"])
-        self.assertEqual(own.resolve("git-status", m, home), [])
+        self.assertEqual(own.resolve("helper", m, home), [])
 
 
 class TomlValueTests(unittest.TestCase):

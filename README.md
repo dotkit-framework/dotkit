@@ -13,8 +13,8 @@ upgrade is one command and a rollback is one command.
 | Shell | zsh from Nix with completion, suggestions, syntax colors, history search; fzf, zoxide, Starship, mise, direnv. `ls` is eza; `diff` and `grep` have colors; `dk` expands to `dotkit`, which has zsh completion |
 | Tools | `nix/packages.txt`: bat, eza, fd, ripgrep, jq, yq, tree, hyperfine, tealdeer, git, git-lfs, git-secret, gh, gnupg, the Zulu 17 JDK, and more; `timeout`, `nproc`, `tac`, `shuf`, and `numfmt` from GNU coreutils |
 | Runtimes | mise provides Node.js, Python, Ruby, Bun, and uv outside projects. [`config/mise.toml`](config/mise.toml) pins the runtime versions |
-| Apps | Ghostty (`nix/casks.txt`), the JetBrains Mono Nerd Font, herdr (`config/mise.toml`) |
-| Config | Git, Ghostty, herdr with its Git status plugin, Starship, mise, npm, pnpm, uv, bun, RubyGems, EditorConfig. New npm, pnpm, bun, PyPI (uv and pip), gem (Bundler), and mise releases wait 7 days |
+| Apps | Ghostty (`nix/casks.txt`), the JetBrains Mono Nerd Font |
+| Config | Git, Ghostty, Starship, mise, npm, pnpm, uv, bun, RubyGems, EditorConfig. New npm, pnpm, bun, PyPI (uv and pip), gem (Bundler), and mise releases wait 7 days |
 | macOS | Touch ID for sudo, also in terminal multiplexers |
 
 The base links its files from `config/` into the home directory. See the
@@ -233,23 +233,23 @@ dotkit.links.".config/ghostty/config.local" = "config/ghostty.conf";
 ```
 
 A relative source is a file in your dotfiles repository. These tools read one
-file only: Starship, herdr, pnpm, bun, RubyGems, EditorConfig, and the Git
-ignore file. To change one of them, make the base file yours:
+file only: Starship, pnpm, bun, RubyGems, EditorConfig, and the Git ignore
+file. To change one of them, make the base file yours:
 
 ```sh
-dotkit own herdr                  # or a path: dotkit own ~/.config/starship.toml
+dotkit own starship               # or a path: dotkit own ~/.config/starship.toml
 ```
 
 `dotkit own` copies the base file to `config/` of your repository, links it
-there instead of the base file, and applies. The tool can then save its own
-settings, such as the theme of herdr, and Git shows each change. After a
-`dotkit upgrade`, the report and `dotkit doctor` show how your copy differs
-from the base file. `dotkit own --release herdr` gives the file back to the
-base: it removes your link, and your copy stays in the repository until you
-delete it. The base files that a tool reads before a file of yours (zsh,
-bash, Git config, Ghostty, mise) cannot be owned: set what you need in your
-file instead, so the rest of the base still applies. To remove a base link
-without a file of yours:
+there instead of the base file, and applies. You and the tool can then change
+your copy, and Git shows each change. After a `dotkit upgrade`, the report
+and `dotkit doctor` show how your copy differs from the base file.
+`dotkit own --release starship` gives the file back to the base: it removes
+your link, and your copy stays in the repository until you delete it. The
+base files that a tool reads before a file of yours (zsh, bash, Git config,
+Ghostty, mise) cannot be owned: set what you need in your file instead, so
+the rest of the base still applies. To remove a base link without a file of
+yours:
 
 ```nix
 dotkit.links.".gemrc" = null; # no link at all

@@ -7,8 +7,8 @@
 
 # The Home Manager variables, among them DOTKIT_TOOL_PATH and
 # NPM_CONFIG_GLOBALCONFIG. config/zsh/zshenv loads them for zsh, with the same
-# rules: refresh them also when a long-running parent (a tmux or herdr server,
-# an editor) started before the last apply, but keep the SDK selections that
+# rules: refresh them also when a long-running parent (a tmux server, an
+# editor) started before the last apply, but keep the SDK selections that
 # the caller set, for example JAVA_HOME of a project.
 if [[ -r /etc/profiles/per-user/$USER/etc/profile.d/hm-session-vars.sh ]]; then
   _dotkit_java_home=${JAVA_HOME-} _dotkit_java_home_set=${JAVA_HOME+1}
