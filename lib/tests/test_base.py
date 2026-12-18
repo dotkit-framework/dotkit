@@ -74,7 +74,7 @@ class BaseTests(unittest.TestCase):
         self.assertEqual(self.b.provides_brew("ripgrep"), "ripgrep (dotkit, from Nix)")
         self.assertEqual(self.b.provides_brew("yq"), "yq-go (dotkit, from Nix)")
         self.assertEqual(self.b.provides_brew("node"), "node (dotkit, from mise)")
-        self.assertEqual(self.b.provides_brew("herdr"), "github:herdrdev/herdr (dotkit, from mise)")
+        self.assertEqual(self.b.provides_brew("uv"), "uv (dotkit, from mise)")
         self.assertEqual(self.b.provides_brew("ghostty", "cask"), "ghostty (dotkit cask)")
         self.assertEqual(self.b.provides_brew("zsh"), "zsh (nix-darwin, the login shell)")
         self.assertIsNone(self.b.provides_brew("wget"))

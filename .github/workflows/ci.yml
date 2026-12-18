@@ -44,24 +44,17 @@ jobs:
       - name: shellcheck
         run: |
           nix shell --inputs-from . nixpkgs#shellcheck -c shellcheck -x \
-            dotkit scripts/setup migrate/dotkit-migrate \
-            scripts/herdr/git-status.sh scripts/herdr/process-name.sh \
-            scripts/herdr/process-name.bash config/bash/bash_profile \
+            dotkit scripts/setup migrate/dotkit-migrate config/bash/bash_profile \
             templates/default/dotkit tests/e2e/verify.sh \
             tests/e2e/etc-restored.sh tests/e2e/migrated.sh tests/e2e/tidy.sh tests/setup.sh
 
       # shellcheck does not read zsh. zsh -n parses a file without running it.
-      # scripts/herdr/process-name.sh is sourced by zsh too.
       - name: zsh -n
         run: |
           for f in config/zsh/zshenv config/zsh/zprofile config/zsh/zshrc \
-            nix/modules/zsh/lib/*.zsh nix/completions/_dotkit \
-            scripts/herdr/process-name.zsh scripts/herdr/process-name.sh; do
+            nix/modules/zsh/lib/*.zsh nix/completions/_dotkit; do
             nix shell --inputs-from . nixpkgs#zsh -c zsh -n "$f" || exit 1
           done
-
-      - name: python
-        run: nix shell --inputs-from . nixpkgs#python3 -c python3 -m py_compile scripts/herdr/git-status.py
 
       - name: nixfmt
         run: git ls-files -z '*.nix' | xargs -0 nix shell --inputs-from . nixpkgs#nixfmt -c nixfmt --check

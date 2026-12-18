@@ -202,7 +202,7 @@ def _own(p: Parser):
     p.add_argument("--release", action="store_true",
                    help="Give the files back to the base: remove your link. Your copy stays in the repository.")
     p.add_argument("files", nargs="+", metavar="file",
-                   help="A base config file: its path (~/.config/starship.toml) or its name (starship, herdr).")
+                   help="A base config file: its path (~/.config/starship.toml) or its name (starship, gemrc).")
     return lambda env, a: _mod("commands.own").own(env, a.files, a.release, a.dry_run, a.yes)
 
 
@@ -293,12 +293,12 @@ COMMANDS: Dict[str, Command] = {
     "list": Command("Tools", "The declared tools.", _list),
     "own": Command("Files", "Make a base config file yours, so you and its app can change it.", _own,
                    "Copies the base file to config/ of the repository and links it there, for the tools\n"
-                   "that read one config file: herdr, Starship, pnpm, RubyGems, bun, EditorConfig, and\n"
-                   "the Git ignore file. An app that saves its settings, such as the theme of herdr,\n"
-                   "can then write them. A base file that its tool reads before a file of yours (zsh,\n"
-                   "bash, Git config, Ghostty, mise) cannot be owned: set what you need in your file.\n"
+                   "that read one config file: Starship, pnpm, RubyGems, bun, EditorConfig, and the\n"
+                   "Git ignore file. You and the tool can then change your copy. A base file that its\n"
+                   "tool reads before a file of yours (zsh, bash, Git config, Ghostty, mise) cannot be\n"
+                   "owned: set what you need in your file.\n"
                    "After a dotkit upgrade, dotkit doctor shows how yours differs from the base file.",
-                   epilog="Examples:\n  dotkit own herdr                 the theme menu of herdr can save\n"
+                   epilog="Examples:\n  dotkit own starship\n"
                           "  dotkit own ~/.config/starship.toml\n"
                           "  dotkit own --release starship    back to the base file"),
     "doctor": Command("Files", "What your dotfiles repeat or replace of the dotkit base.", _doctor,

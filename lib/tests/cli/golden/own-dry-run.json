@@ -2,12 +2,12 @@
  "argv": [
   "own",
   "-n",
-  "herdr",
+  "bunfig",
   "~/.gemrc",
-  ".config/herdr/config.toml"
+  ".bunfig.toml"
  ],
  "exit": 0,
- "stdout": "herdr: copy the base file to config/herdr.toml, and link it as ~/.config/herdr/config.toml (nix/home.nix)\n~/.gemrc: copy the base file to config/gemrc, and link it as ~/.gemrc (nix/home.nix)\n",
+ "stdout": "bunfig: copy the base file to config/bunfig.toml, and link it as ~/.bunfig.toml (nix/home.nix)\n~/.gemrc: copy the base file to config/gemrc, and link it as ~/.gemrc (nix/home.nix)\n",
  "stderr": "No change. Run the command without -n to own them.\n",
  "files": {},
  "calls": [

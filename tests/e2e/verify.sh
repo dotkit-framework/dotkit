@@ -111,8 +111,7 @@ if [[ $out == dotkit ]]; then pass 'dk expands to dotkit'; else fail "dk expands
 
 step 'links'
 for target in .zshenv .zprofile .zshrc .zshrc.local .bash_profile .config/git/config .config/ghostty/config \
-  .config/mise/conf.d/dotkit.toml .config/mise/config.toml .config/starship.toml \
-  .config/herdr/config.toml .local/share/dotkit; do
+  .config/mise/conf.d/dotkit.toml .config/mise/config.toml .config/starship.toml .local/share/dotkit; do
   if [[ -L $HOME/$target && -e $HOME/$target ]]; then
     pass "$HOME/$target -> $(realpath "$HOME/$target")"
   else

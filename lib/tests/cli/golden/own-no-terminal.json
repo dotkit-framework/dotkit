@@ -1,10 +1,10 @@
 {
  "argv": [
   "own",
-  "herdr"
+  "bunfig"
  ],
  "exit": 1,
- "stdout": "herdr: copy the base file to config/herdr.toml, and link it as ~/.config/herdr/config.toml (nix/home.nix)\n",
+ "stdout": "bunfig: copy the base file to config/bunfig.toml, and link it as ~/.bunfig.toml (nix/home.nix)\n",
  "stderr": "dotkit: confirmation needs a terminal. Use -y to continue without one.\n",
  "files": {},
  "calls": [
