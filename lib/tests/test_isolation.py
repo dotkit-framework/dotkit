@@ -543,7 +543,7 @@ class ManualStepsTests(unittest.TestCase):
     def test_config_files(self):
         self.assertEqual(self.text("config_files"), (
             "None of your config files is carried or kept in place. dotkit links its own files at "
-            "~/.config/git/config, ~/.config/git/ignore, ~/.config/ghostty/config, ~/.config/herdr/config.toml, "
+            "~/.config/git/config, ~/.config/git/ignore, ~/.config/ghostty/config, "
             "~/.config/starship.toml, ~/.gemrc, ~/.bunfig.toml, ~/.editorconfig, "
             "and ~/Library/Preferences/pnpm/config.yaml, and links config/mise.toml of this repository as "
             "~/.config/mise/config.toml. The first apply renames your files at these paths to <name>.before-dotkit. "

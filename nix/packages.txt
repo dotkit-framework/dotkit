@@ -22,7 +22,6 @@ tree
 fzf
 zoxide
 starship
-gitmux # scripts/herdr/git-status.py reads Git status from gitmux.
 hyperfine
 tealdeer
 

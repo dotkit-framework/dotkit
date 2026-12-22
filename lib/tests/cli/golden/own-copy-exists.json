@@ -1,11 +1,11 @@
 {
  "argv": [
   "own",
-  "herdr"
+  "bunfig"
  ],
  "exit": 1,
  "stdout": "",
- "stderr": "dotkit: herdr: config/herdr.toml exists already. Move it, or link it yourself in dotkit.links.\ndotkit: nothing changed. Fix the errors above, then run the command again.\n",
+ "stderr": "dotkit: bunfig: config/bunfig.toml exists already. Move it, or link it yourself in dotkit.links.\ndotkit: nothing changed. Fix the errors above, then run the command again.\n",
  "files": {},
  "calls": [
   {

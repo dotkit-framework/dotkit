@@ -33,7 +33,7 @@ class DeclaredTests(unittest.TestCase):
         self.assertFalse(d.mise_key("npm:y"))
         self.assertEqual(d.tool_source("bat"), "bat (from Nix)")
         self.assertEqual(d.tool_source("github.com/sharkdp/hyperfine"), "hyperfine (from Nix)")
-        self.assertEqual(d.tool_source("herdr"), "github:herdrdev/herdr (from mise)")
+        self.assertEqual(d.tool_source("uv"), "uv (from mise)")
         self.assertFalse(d.tool("@scope/x"), "a tool of your mise config is not one that dotkit has")
         self.assertFalse(d.tool("wget"))
         self.assertFalse(d.tap("acme/tools"))

@@ -20,14 +20,14 @@ class ChangedFileTests(unittest.TestCase):
     def setUp(self):
         self.dir = fake.tempdir().resolve()
         self.addCleanup(fake.remove, self.dir)
-        for rel, text in {"repo/nix/home.nix": HOME_NIX, "dotkit/config/herdr.toml": "a = 1\n",
+        for rel, text in {"repo/nix/home.nix": HOME_NIX, "dotkit/config/bunfig.toml": "a = 1\n",
                           "dotkit/config/starship.toml": "", "repo/config/my-starship.toml": ""}.items():
             p = self.dir / rel
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(text)
         (self.dir / "home").mkdir()
         self.env = Env(repo=self.dir / "repo", dotkit=self.dir / "dotkit", home=self.dir / "home")
-        data = fx.manifest({".config/herdr/config.toml": "dotkit/config/herdr.toml",
+        data = fx.manifest({".bunfig.toml": "dotkit/config/bunfig.toml",
                             ".config/starship.toml": "dotkit/config/starship.toml"},
                            {".config/starship.toml": "repo/config/my-starship.toml"}, root=str(self.dir))
         self.manifest = Manifest.parse(json.loads(data))
@@ -54,8 +54,8 @@ class ChangedFileTests(unittest.TestCase):
         self.assertTrue(any("changed after the plan" in m for m in self.messages), self.messages)
 
     def test_own(self):
-        self.run_own(["herdr"], False, HOME_NIX.replace("{\n  dotkit", "{\n  # mine\n  dotkit"))
-        self.assertFalse((self.env.repo / "config/herdr.toml").exists())
+        self.run_own(["bunfig"], False, HOME_NIX.replace("{\n  dotkit", "{\n  # mine\n  dotkit"))
+        self.assertFalse((self.env.repo / "config/bunfig.toml").exists())
 
     def test_release(self):
         """Another line in the place of the planned one: no line is deleted."""

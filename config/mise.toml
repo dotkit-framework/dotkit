@@ -13,9 +13,6 @@ bun = "1.4.5"
 
 uv = { version = "latest", minimum_release_age = "1d" }
 
-# config/herdr.toml and scripts/herdr configure it.
-"github:herdrdev/herdr" = { version = "latest", minimum_release_age = "1d" }
-
 [settings]
 # New releases wait 7 days. A tool can set its own minimum_release_age.
 minimum_release_age = "7d"

@@ -2,16 +2,16 @@
  "argv": [
   "own",
   "-y",
-  "herdr"
+  "bunfig"
  ],
  "exit": 0,
- "stdout": "herdr: copy the base file to config/herdr.toml, and link it as ~/.config/herdr/config.toml (nix/home.nix)\n",
- "stderr": "Building the system...\nActivating the system...\nInstalling the mise tools...\nOwned config/herdr.toml.\nCommit config/herdr.toml. After a dotkit upgrade, dotkit doctor shows how yours differs from the base file.\n",
+ "stdout": "bunfig: copy the base file to config/bunfig.toml, and link it as ~/.bunfig.toml (nix/home.nix)\n",
+ "stderr": "Building the system...\nActivating the system...\nInstalling the mise tools...\nOwned config/bunfig.toml.\nCommit config/bunfig.toml. After a dotkit upgrade, dotkit doctor shows how yours differs from the base file.\n",
  "files": {
-  "home/.local/state/dotkit/overlaps.json": "{\n \"version\": 1,\n \"seen\": {\n  \"link:.config/herdr/config.toml\": \"6dcfc9955bd94958\"\n }\n}\n",
+  "home/.local/state/dotkit/overlaps.json": "{\n \"version\": 1,\n \"seen\": {\n  \"link:.bunfig.toml\": \"b090aacceef7f585\"\n }\n}\n",
   "repo/.build/system": "-> @SB/system-1",
-  "repo/config/herdr.toml": "# From the dotkit base (dotkit own). After a dotkit upgrade, dotkit doctor shows\n# how this file differs from the base file.\n\nonboarding = false\n",
-  "repo/nix/home.nix": "{\n  imports = [ ./shell.nix ];\n\n  dotkit.links = {\n    \".config/herdr/config.toml\" = \"config/herdr.toml\";\n    \".zshrc.local\" = \"config/zsh/zshrc\";\n    \".config/starship.toml\" = \"config/my-starship.toml\";\n  };\n}\n"
+  "repo/config/bunfig.toml": "# From the dotkit base (dotkit own). After a dotkit upgrade, dotkit doctor shows\n# how this file differs from the base file.\n\n[install]\nexact = true\n",
+  "repo/nix/home.nix": "{\n  imports = [ ./shell.nix ];\n\n  dotkit.links = {\n    \".bunfig.toml\" = \"config/bunfig.toml\";\n    \".zshrc.local\" = \"config/zsh/zshrc\";\n    \".config/starship.toml\" = \"config/my-starship.toml\";\n  };\n}\n"
  },
  "calls": [
   {
