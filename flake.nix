@@ -19,8 +19,8 @@
     # put the new commit here, and apply. The comment is the release that
     # `git describe --tags` shows for the commit.
     zsh-completions = {
-      # 0.36.0-186
-      url = "github:zsh-users/zsh-completions/80894dac232285a66df20c75ad21310640ffcb7d";
+      # 0.36.0-198
+      url = "github:zsh-users/zsh-completions/496e684ffa1bc6bb7f89aada79943a40f10b2a00";
       flake = false;
     };
     zsh-history-substring-search = {
@@ -29,8 +29,8 @@
       flake = false;
     };
     zsh-syntax-highlighting = {
-      # 0.8.0-8
-      url = "github:zsh-users/zsh-syntax-highlighting/e6683f20e5c38d3e5447f45845d04ddda75d0f23";
+      # 0.8.0-13
+      url = "github:zsh-users/zsh-syntax-highlighting/0c549153c86faeac6078497c9c34a4abb11da001";
       flake = false;
     };
     zsh-autosuggestions = {
@@ -39,8 +39,8 @@
       flake = false;
     };
     zsh-abbr = {
-      # v6.5.2-16. The zsh-job-queue submodule is not used, see nix/modules/zsh.
-      url = "github:olets/zsh-abbr/483351ef793a4b5248102fa2c55afe31619aea50";
+      # v6.5.2-24. The zsh-job-queue submodule is not used, see nix/modules/zsh.
+      url = "github:olets/zsh-abbr/ddd0b1b739c4924e7f47d8e34283f113d5ba26cf";
       flake = false;
     };
     zsh-autosuggestions-abbreviations-strategy = {
