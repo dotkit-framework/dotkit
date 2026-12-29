@@ -79,12 +79,17 @@ jobs:
 
   python:
     # GitHub enforces fork approval before evaluating this PR-controlled routing.
+    # Pull requests of the maintainer and of the repository's bots (Dependabot,
+    # the pin-updates app) use Tart: GitHub's arm64 Macs often do not pick up
+    # a bot's job before it is cancelled.
     runs-on: &mac-runner >-
-      ${{ vars.DOTKIT_TART_CI == 'true' && github.actor == 'podkovyrin' &&
-          ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      ${{ vars.DOTKIT_TART_CI == 'true' &&
+          ((github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+            github.actor == 'podkovyrin') ||
            (github.event_name == 'pull_request' &&
             github.event.pull_request.head.repo.full_name == github.repository &&
-            github.event.pull_request.user.login == 'podkovyrin')) &&
+            contains(fromJSON('["podkovyrin","dependabot[bot]","dotkit-framework-pin-updates[bot]"]'), github.actor) &&
+            contains(fromJSON('["podkovyrin","dependabot[bot]","dotkit-framework-pin-updates[bot]"]'), github.event.pull_request.user.login))) &&
           'dotkit-tart' || 'macos-26' }}
     timeout-minutes: 150
     env:
