@@ -485,8 +485,8 @@ Actions settings. Review workflow changes before approving a fork run: approval
 allows the proposed workflow to execute. Register a self-hosted runner with the label `dotkit-tart` that starts each job in a
 fresh Tart VM of macOS 26, then set `DOTKIT_TART_CI=true` in the repository's
 Actions variables. The workflow routes a maintainer's push to `main`, and a
-pull request from a branch of this repository that podkovyrin opened and
-pushed, to Tart. Pull requests from forks and from bots, Dependabot too, stay on
+pull request from a branch of this repository that podkovyrin, Dependabot, or
+the pin-updates app opened and pushed, to Tart. Pull requests from forks stay on
 GitHub's runners. To go back to GitHub's runners, delete the variable. The
 job names stay the same.
 
