@@ -119,31 +119,7 @@ in
 
   config = {
     nixpkgs.hostPlatform = "aarch64-darwin";
-    nixpkgs.overlays = [
-      # Older macOS TLS cannot reach Sigstore. mise 2026.12.2 fixes this upstream.
-      (_final: prev: {
-        mise =
-          if prev.mise.version == "2026.11.6" then
-            prev.mise.overrideAttrs (
-              old:
-              let
-                features = [
-                  "rustls-native-roots"
-                  "vfox/vendored-lua"
-                  "self_update"
-                ];
-              in
-              {
-                cargoBuildNoDefaultFeatures = true;
-                cargoBuildFeatures = (old.cargoBuildFeatures or [ ]) ++ features;
-                cargoCheckNoDefaultFeatures = true;
-                cargoCheckFeatures = (old.cargoCheckFeatures or [ ]) ++ features;
-              }
-            )
-          else
-            prev.mise;
-      })
-    ];
+    nixpkgs.overlays = [ (import ./mise.nix) ];
 
     dotkit = {
       # The base lists. The dotfiles repository adds its own files.
