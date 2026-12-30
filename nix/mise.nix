@@ -1,6 +1,7 @@
 # mise from its source release, while Nixpkgs has an older version. The changes
-# follow the Nixpkgs update (NixOS/nixpkgs#605148). When Nixpkgs has this
-# version or a newer one, the overlay does nothing: then remove it.
+# follow the Nixpkgs update (NixOS/nixpkgs#605148), without the tests, which
+# double the build time. When Nixpkgs has this version or a newer one, the
+# overlay does nothing: then remove it.
 final: prev:
 let
   inherit (prev) lib;
@@ -29,21 +30,7 @@ in
           };
           cargoBuildNoDefaultFeatures = true;
           cargoBuildFeatures = (old.cargoBuildFeatures or [ ]) ++ features;
-          cargoCheckNoDefaultFeatures = true;
-          cargoCheckFeatures = (old.cargoCheckFeatures or [ ]) ++ features;
-          preCheck = (old.preCheck or "") + ''
-            substituteInPlace ./crates/mise-util/src/cmd.rs \
-              --replace-fail '"/bin/ps"' '"${final.darwin.ps}/bin/ps"'
-          '';
-          # The Nix backend tests refuse a temporary directory under /nix, where the build runs.
-          checkFlags = old.checkFlags ++ [
-            "--skip"
-            "backend::nix_backend::"
-            "--skip"
-            "packages::nix::tests::"
-          ];
-          # reaches_a_server_that_requires_tls_1_3 needs the native-tls feature of this crate.
-          cargoTestFlags = old.cargoTestFlags ++ [ "--package=mise-tls" ];
+          doCheck = false;
         }
       )
     else
