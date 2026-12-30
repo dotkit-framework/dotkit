@@ -40,7 +40,7 @@
 	uncommit = reset --soft HEAD^
 	mop = !git clean -df && git reset --hard
 	nuke = !git submodule deinit -f --all && git clean -ffdx && git reset --hard && git submodule sync --recursive && git submodule update --init --recursive --force && git submodule foreach --recursive 'git reset --hard && git clean -ffdx'
-	bclean = "!f() { git branch --merged | grep  -v '\\*\\|master\\|develop\\|main\\|dev' | xargs -n 1 git branch -d; }; f"
+	bclean = "!f() { git worktree prune; cur=$(git symbolic-ref -q --short HEAD); git for-each-ref --merged HEAD --format='%(refname:short)\t%(worktreepath)' refs/heads | while IFS=\"\t\" read -r b wt; do case $b in \"$cur\"|main|master|develop|dev) continue ;; esac; if [ -n \"$wt\" ]; then git worktree remove \"$wt\" || continue; fi; git branch -d \"$b\"; done; }; f"
 	subs = submodule update --init --recursive
 	changelog = "!f() { git log $1..HEAD --pretty=\"format:%s%n%b\" | grep changelog: | /usr/bin/sed -e \"s/^.*changelog\\://\" | awk \"{\\$1=\\$1};1\"; }; f"
 	chores = !git fetch --prune && git remote prune origin && git reflog expire --expire=now --all && git gc --prune=now --aggressive && git fsck --full && git submodule foreach \"git fetch --prune && git remote prune origin && git reflog expire --expire=now --all && git gc --prune=now --aggressive && git fsck --full\"
