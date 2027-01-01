@@ -1,6 +1,7 @@
-# Pin updates: `dotkit pins --write` for each group of pins (routine and
-# bootstrap), then one pull request per group with the change. A run with no
-# eligible update opens nothing and closes the open pull request of the group.
+# Pin updates: `dotkit pins --write` for each group of pins (routine,
+# bootstrap, and overlay), then one pull request per group with the change. A
+# run with no eligible update opens nothing and closes the open pull request
+# of the group.
 # Nothing merges by itself. Setup, permissions, and the security model:
 # lib/tools/PIN-UPDATES.md.
 #
@@ -17,8 +18,8 @@ on:
       group:
         description: Group of pins
         type: choice
-        options: [both, routine, bootstrap]
-        default: both
+        options: [all, routine, bootstrap, overlay]
+        default: all
       publish:
         description: Open or refresh the pull requests (off shows the result only)
         type: boolean
@@ -38,8 +39,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.group != 'both' && format('["{0}"]', inputs.group) || '["routine","bootstrap"]') }}
-    runs-on: macos-26
+        group: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.group != 'all' && format('["{0}"]', inputs.group) || '["routine","bootstrap","overlay"]') }}
+    # GitHub often does not pick up a job for its arm64 Macs and cancels it
+    # after 15 minutes. So the runs of main and of the maintainer use Tart, as
+    # in ci.yml. A job waits there until the Mac of the runner is awake.
+    runs-on: >-
+      ${{ vars.DOTKIT_TART_CI == 'true' &&
+          ((github.event_name == 'schedule' && github.ref == 'refs/heads/main') ||
+           (github.event_name == 'workflow_dispatch' && github.actor == 'podkovyrin')) &&
+          'dotkit-tart' || 'macos-26' }}
     timeout-minutes: 60
     permissions:
       contents: read
@@ -55,7 +63,7 @@ jobs:
         with:
           github_access_token: ${{ github.token }}
 
-      # mise from the Nixpkgs in flake.lock; the runner has git, curl, gh, and
+      # mise from the Nixpkgs in flake.lock; the runner has git, curl, and
       # the macOS Python with pip, which dotkit pins uses for the wheels.
       - name: dotkit pins --write
         env:
@@ -64,7 +72,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          command -v git curl gh
+          command -v git curl
           /usr/bin/python3 -m pip --version
           nix shell --inputs-from . nixpkgs#mise -c \
             /usr/bin/python3 -I -B lib/tools/pin_pr.py prepare --group "$GROUP" --out "$RUNNER_TEMP/pins"
@@ -88,7 +96,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.group != 'both' && format('["{0}"]', inputs.group) || '["routine","bootstrap"]') }}
+        group: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.group != 'all' && format('["{0}"]', inputs.group) || '["routine","bootstrap","overlay"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # The environment keeps the private key of the App. Its deployment branch

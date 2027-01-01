@@ -28,7 +28,8 @@ MISE = "config/mise.toml"
 VENDOR = "lib/dotkit/_vendor/vendor.txt"
 SETUP = "scripts/setup"
 RUN = "lib/run.py"
-GROUPS = {"all": ("mise", "vendor", "bootstrap"), "routine": ("mise", "vendor"), "bootstrap": ("bootstrap",)}
+GROUPS = {"all": ("mise", "vendor", "bootstrap"), "routine": ("mise", "vendor"), "bootstrap": ("bootstrap",),
+          "overlay": ()}
 DEFAULT_COOLDOWN = timedelta(days=7)
 SYSTEM = "aarch64-darwin"
 NIX = "https://releases.nixos.org/nix"
@@ -100,15 +101,15 @@ def _download(url: str, dest: Path) -> None:
     _curl(["--output", str(dest), url])
 
 
-def _locked_nix(root: Path) -> str:
-    """The Nix of nix.package (nixVersions.latest) in the Nixpkgs of flake.lock."""
-    attr = f"nixpkgs#legacyPackages.{SYSTEM}.nixVersions.latest.version"
+def _locked_version(root: Path, package: str) -> str:
+    """The version of a package in the Nixpkgs of flake.lock, without the overlays of dotkit."""
+    attr = f"nixpkgs#legacyPackages.{SYSTEM}.{package}.version"
     try:
         p = subprocess.run(["nix", "eval", "--raw", "--inputs-from", str(root), attr], capture_output=True)
     except FileNotFoundError:
-        raise ValueError("nix is needed to read the Nix version of the locked Nixpkgs.") from None
+        raise ValueError(f"nix is needed to read the {package} of the locked Nixpkgs.") from None
     if p.returncode:
-        raise ValueError(f"cannot read the Nix version of the locked Nixpkgs: {p.stderr.decode(errors='replace').strip()}")
+        raise ValueError(f"cannot read the {package} of the locked Nixpkgs: {p.stderr.decode(errors='replace').strip()}")
     # Nixpkgs adds "+1" to the version of a release that it patches: 2.36.1+1.
     return p.stdout.decode().strip().split("+")[0]
 
@@ -413,7 +414,7 @@ def _scan_bootstrap(root: Path, now: datetime) -> Iterator[Pin]:
     script = _get(f"{NIX}/nix-{current}/install")
     if _installer_hash(script, current) != sha:
         raise ValueError(f"{SETUP}: the sha256 of Nix {current} is not the one of its official installer.")
-    locked = _locked_nix(root)
+    locked = _locked_version(root, "nixVersions.latest")  # nix.package of nix/darwin.nix
     releases = []
     for v in _nix_versions():
         url = f"https://github.com/NixOS/nix/compare/{current}...{v}"

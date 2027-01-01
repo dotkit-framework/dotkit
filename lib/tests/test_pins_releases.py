@@ -96,7 +96,7 @@ class Base(unittest.TestCase):
         self.write("lib/run.py", "if sys.version_info < (3, 9):\n    pass\n")
         self.write("scripts/setup", SETUP)
         for name, value in (("_now", lambda: NOW), ("_get", self.up.get), ("_get_dated", self.up.get_dated),
-                            ("_locked_nix", lambda root: self.up.locked),
+                            ("_locked_version", lambda root, package: self.up.locked),
                             ("_mise_latest", self.up.mise_latest)):
             p = mock.patch.object(releases, name, value)
             p.start()
@@ -221,12 +221,12 @@ class ScanTests(Base):
             self.rows("bootstrap")
 
 
-class LockedNixTests(unittest.TestCase):
+class LockedVersionTests(unittest.TestCase):
     def test_drops_the_nixpkgs_patch_suffix(self):
         for version in ("2.36.1+1", "2.36.1"):
             done = subprocess.CompletedProcess([], 0, version.encode(), b"")
             with self.subTest(version), mock.patch.object(releases.subprocess, "run", return_value=done):
-                self.assertEqual(releases._locked_nix(Path("/")), "2.36.1")
+                self.assertEqual(releases._locked_version(Path("/"), "nixVersions.latest"), "2.36.1")
 
 
 class ApplyTests(Base):

@@ -493,9 +493,10 @@ allows the proposed workflow to execute. Register a self-hosted runner with the 
 fresh Tart VM of macOS 26, then set `DOTKIT_TART_CI=true` in the repository's
 Actions variables. The workflow routes a maintainer's push to `main`, and a
 pull request from a branch of this repository that podkovyrin, Dependabot, or
-the pin-updates app opened and pushed, to Tart. Pull requests from forks stay on
-GitHub's runners. To go back to GitHub's runners, delete the variable. The
-job names stay the same.
+the pin-updates app opened and pushed, to Tart. The weekly pin updates and the
+daily audit run there too; they wait until the Mac is awake. Pull requests from
+forks stay on GitHub's runners. To go back to GitHub's runners, delete the
+variable. The job names stay the same.
 
 The VM must be a fresh Mac like GitHub's image: no Nix and no `~/.dotfiles`,
 sudo without a password, the Command Line Tools (`/usr/bin/python3`,

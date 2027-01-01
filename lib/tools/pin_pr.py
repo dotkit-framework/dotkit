@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Set, Tuple
 
-GROUPS = ("routine", "bootstrap")
+GROUPS = ("routine", "bootstrap", "overlay")
 OWNERS = ("dotkit", "dependabot")
 KEYS = ("source", "name", "path", "current", "latest", "eligible", "reason", "url", "owner")
 BRANCH_PREFIX = "dotkit-pins/"
@@ -109,8 +109,10 @@ SOURCE_FILES = {
     "action": template_workflow,
     "vendor": lambda p: p.startswith(VENDOR) and p not in (VENDOR + "__init__.py", VENDOR + "README.md"),
     "bootstrap": lambda p: p == "scripts/setup",
+    "overlay": lambda p: p == "nix/mise.nix",
 }
-GROUP_SOURCES = {"routine": ("mise", "plugin", "action", "vendor"), "bootstrap": ("bootstrap",)}
+GROUP_SOURCES = {"routine": ("mise", "plugin", "action", "vendor"), "bootstrap": ("bootstrap",),
+                 "overlay": ("overlay",)}
 
 
 def allowed(path: str, sources: Sequence[str]) -> bool:
