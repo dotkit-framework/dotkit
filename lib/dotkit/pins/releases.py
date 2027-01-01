@@ -111,7 +111,8 @@ def _locked_nix(root: Path) -> str:
         raise ValueError("nix is needed to read the Nix version of the locked Nixpkgs.") from None
     if p.returncode:
         raise ValueError(f"cannot read the Nix version of the locked Nixpkgs: {p.stderr.decode(errors='replace').strip()}")
-    return p.stdout.decode().strip()
+    # Nixpkgs adds "+1" to the version of a release that it patches: 2.36.1+1.
+    return p.stdout.decode().strip().split("+")[0]
 
 
 def _json(url: str):

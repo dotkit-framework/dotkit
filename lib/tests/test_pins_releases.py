@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import subprocess
 import tarfile
 import tempfile
 import unittest
@@ -220,6 +221,14 @@ class ScanTests(Base):
         self.write("scripts/setup", SETUP.replace("nix/nix-2.35.2/", "nix/nix-2.35.1/"))
         with self.assertRaisesRegex(ValueError, "same version"):
             self.rows("bootstrap")
+
+
+class LockedNixTests(unittest.TestCase):
+    def test_drops_the_nixpkgs_patch_suffix(self):
+        for version in ("2.36.1+1", "2.36.1"):
+            done = subprocess.CompletedProcess([], 0, version.encode(), b"")
+            with self.subTest(version), mock.patch.object(releases.subprocess, "run", return_value=done):
+                self.assertEqual(releases._locked_nix(Path("/")), "2.36.1")
 
 
 class ApplyTests(Base):
