@@ -6,6 +6,7 @@ import argparse
 import getpass
 import json
 import os
+import shlex
 import socket
 import subprocess
 import sys
@@ -25,7 +26,7 @@ from ..migrators.appstore import add_app
 from ..model import AdoptResult, Facts, Identity
 from . import apps, plan
 from .actions import Actions
-from .clis import Tool
+from .clis import PACKAGES, Tool
 from .pkgs import Receipt
 from .plan import Line
 
@@ -74,11 +75,42 @@ def changed(app: apps.App) -> bool:
     return apps.read_info(Path(app.path))[:2] != (app.bundle_id, app.version)
 
 
-def apply_tool(x: Line, tool: Tool, actions: Actions) -> Tuple[bool, str]:
-    """Run one line of a command-line tool. (True, "") or (False, why, with the next step)."""
+def ask(question: str, default: bool = False) -> bool:
+    """Ask on the terminal. Enter gives the default; the end of the input is a no."""
+    sys.stdout.flush()
+    sys.stderr.write(f"{question} {'[Y/n]' if default else '[y/N]'} ")
+    sys.stderr.flush()
+    answer = sys.stdin.readline()
+    return default if answer.strip() == "" and answer else answer.strip().lower() in ("y", "yes")
+
+
+def save_plan(text: str) -> None:
+    """Keep an edited plan that did not run, and say how to continue with it."""
+    fd, path = tempfile.mkstemp(prefix="dotkit-tidy-plan-", suffix=".txt")  # mode 0600
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(text)
+    info(f"Your plan is in {path}. To continue, edit it, then run:\n  dotkit tidy --plan {shlex.quote(path)}")
+
+
+def edit_again(text: str, errors: List[str], edit: Edit, env: Mapping[str, str]) -> Optional[str]:
+    """The plan after another round of the editor, or None when you stop; the plan then goes to a file."""
+    try:
+        again = edit(plan.mark(text, errors), env) if ask("Edit the plan again?", default=True) else None
+    except KeyboardInterrupt:
+        info("")
+        again = None
+    if again is None:
+        info("Nothing changed.")
+        save_plan(text)
+        return None
+    return plan.unmark(again)
+
+
+def apply_tool(tool: Tool, actions: Actions) -> Tuple[bool, str]:
+    """Run the remove line of a command-line tool. (True, "") or (False, why, with the next step)."""
     if not os.path.lexists(tool.path):
         return False, "it is gone since the scan. Run dotkit tidy again."
-    if x.verb == "uninstall":
+    if tool.kind in PACKAGES:
         if actions.uninstall(tool.uninstall, tool.path_first):
             return True, ""
         return False, f"`{' '.join(tool.uninstall)}` failed; its output is above."
@@ -87,7 +119,7 @@ def apply_tool(x: Line, tool: Tool, actions: Actions) -> Tuple[bool, str]:
 
 
 def apply_pkg(r: Receipt, actions: Actions, trash_dir: str) -> Tuple[bool, str]:
-    """Run one uninstall pkg: line. (True, "") or (False, why, with the next step)."""
+    """Run one remove pkg: line. (True, "") or (False, why, with the next step)."""
     units = [u for u in r.present if os.path.lexists(u)]
     for unit in units:
         if unit.endswith(".app") and not actions.quit_app(apps.read_info(Path(unit))[0], unit):
@@ -96,23 +128,38 @@ def apply_pkg(r: Receipt, actions: Actions, trash_dir: str) -> Tuple[bool, str]:
     return (True, "") if ok else (False, f"{why}. Run dotkit tidy again, or use the uninstaller of its vendor.")
 
 
-def apply_line(x: Line, app: apps.App, actions: Actions) -> Tuple[bool, str]:
-    """Run one line of an app. (True, "") or (False, why, with the next step)."""
-    if x.verb == "add":
+def apply_line(x: Line, app: apps.App, t: apps.TidyFacts, actions: Actions,
+               confirm: Optional[Callable[[str], bool]]) -> Tuple[bool, str]:
+    """Run one line of an app. (True, "") or (False, why, with the next step). confirm asks when brew cannot adopt
+    the app; None without a terminal or with -y."""
+    h = plan.how(x, t)
+    if h == "list":
         return True, ""
     if changed(app):
         return False, "it changed since the scan. Run dotkit tidy again."
-    if x.verb in ("replace", "trash") and not actions.quit_app(app.bundle_id, app.path):
-        return False, "it does not quit. Quit it, then run dotkit tidy again."
-    if x.verb == "adopt":
+    if h == "adopt":
         if actions.brew_install(x.token, "adopt"):
             return True, ""
-        return False, (f"brew could not adopt it, often because the app differs from the cask {x.token}. To use the "
-                       "cask, change the line to replace.")
-    if x.verb == "replace":
+        # Tidy never installs over the app by itself: only a yes on the terminal does.
+        force = f"brew install --cask --force {x.token}"
+        question = (f"brew could not adopt {app.name}, often because it differs from the cask {x.token}. Install "
+                    f"the cask over the app ({plan.over(app, x.token, t)})? The app data stays."
+                    + (" Tidy quits the app first." if app.running else ""))
+        if confirm is None or not confirm(question):
+            return False, (f"brew could not adopt it, often because the app differs from the cask {x.token}. To "
+                           f"install the cask over the app, run `{force}`, then `dotkit add cask:{x.token}`.")
+        h = "force"
+    if h in plan.QUITS and not actions.quit_app(app.bundle_id, app.path):
+        return False, "it does not quit. Quit it, then run dotkit tidy again."
+    if h == "force":
         if actions.brew_install(x.token, "force"):
             return True, ""
         return False, f"brew could not install the cask {x.token}; its output is above."
+    if h == "brew":
+        argv = [t.brew, "uninstall", "--cask", app.cask]
+        if actions.uninstall(argv):
+            return True, ""
+        return False, f"`brew uninstall --cask {app.cask}` failed; its output is above."
     ok, why = actions.trash(app.path)
     return (True, "") if ok else (False, f"it could not move it to the Trash: {why}")
 
@@ -126,9 +173,9 @@ def write_lists(done: List[Line], t: apps.TidyFacts, ctx: Context, repo: Path, d
     by_path = {a.path: a for a in t.apps}
     out = []
     for x in done:
-        if x.path not in by_path:  # a command-line tool: phase 2 writes nothing to the lists
+        if x.path not in by_path or x.verb != "add":  # only add lines of apps change the lists
             continue
-        if x.token and x.verb != "trash":
+        if x.token:
             if declared.brew(x.token, "cask"):
                 continue
             if casks.flagged(x.token):
@@ -202,17 +249,25 @@ def cmd_tidy(a: argparse.Namespace, make_context: MakeContext, make_actions: Cal
         if edited is None:
             info("dotkit tidy: the editor failed. Nothing changed.")
             return 1
-    if not any(s.strip() and not s.strip().startswith("#") for s in edited.splitlines()):
-        info("Stopped: the plan is empty. Nothing changed.")
-        return 1
-    parsed, errors = plan.parse(edited, t)
-    t.casks.update(apps.cask_infos(ctx, t, sorted({x.token for x in parsed if x.token and x.token not in t.casks})))
-    errs, notes = plan.check(parsed, t)
-    if errors + errs:
-        for e in errors + errs:
+    while True:
+        if not any(s.strip() and not s.strip().startswith("#") for s in edited.splitlines()):
+            info("Stopped: the plan is empty. Nothing changed.")
+            return 1
+        parsed, errors = plan.parse(edited, t)
+        t.casks.update(apps.cask_infos(ctx, t, sorted({x.token for x in parsed if x.token and x.token not in t.casks})))
+        errs, notes = plan.check(parsed, t, declared)
+        errors += errs
+        if not errors:
+            break
+        for e in errors:
             info(f"dotkit tidy: {e}")
-        info("Nothing changed. Fix the plan, and run dotkit tidy again.")
-        return 2
+        if a.plan or a.yes:
+            info("Nothing changed. Fix the plan, and run dotkit tidy again.")
+            return 2
+        again = edit_again(edited, errors, edit, ctx.env)
+        if again is None:
+            return 2
+        edited = again
     for n in notes:
         info(n)
     todo = [x for x in parsed if x.verb != "keep"]
@@ -221,15 +276,17 @@ def cmd_tidy(a: argparse.Namespace, make_context: MakeContext, make_actions: Cal
         return 0
     print("Tidy runs:")
     print("\n".join("  " + c for c in plan.commands(todo, t)))
-    if any(x.verb in ("adopt", "replace", "add") for x in todo):
+    if any(x.verb == "add" for x in todo):
         print("Then it adds the casks and App Store apps to nix/casks.txt and nix/mas.txt.")
+    confirm = ask if not a.yes and sys.stdin.isatty() else None
+    if confirm is not None and any(plan.how(x, t) == "adopt" for x in todo):
+        print("When brew cannot adopt an app, tidy asks before it installs the cask over it.")
     sys.stdout.flush()
-    if not a.yes:
-        sys.stderr.write("Tidy now? [y/N] ")
-        sys.stderr.flush()
-        if sys.stdin.readline().strip().lower() not in ("y", "yes"):
-            info("dotkit tidy: nothing changed.")
-            return 1
+    if not a.yes and not ask("Tidy now?"):
+        info("dotkit tidy: nothing changed.")
+        if not a.plan and edited != text:
+            save_plan(edited)
+        return 1
     actions = make_actions(t.brew)
     by_path = {x.path: x for x in t.apps}
     tools = {x.path: x for x in t.tools}
@@ -248,9 +305,9 @@ def cmd_tidy(a: argparse.Namespace, make_context: MakeContext, make_actions: Cal
                 if ok and r.present:
                     trash_dirs.append(tilde(trash_dir, t.home))
             elif x.path in tools:
-                ok, why = apply_tool(x, tools[x.path], actions)
+                ok, why = apply_tool(tools[x.path], actions)
             else:
-                ok, why = apply_line(x, by_path[x.path], actions)
+                ok, why = apply_line(x, by_path[x.path], t, actions, confirm)
             if ok:
                 done.append(x)
             else:
@@ -269,9 +326,10 @@ def cmd_tidy(a: argparse.Namespace, make_context: MakeContext, make_actions: Cal
         info(f"dotkit tidy: could not change the lists ({e}). Add the casks and App Store apps of the lines above "
              "with dotkit add.")
         return 1
-    trashed = [tilde(x.path, t.home) for x in done if x.verb == "trash"] + trash_dirs
-    removed = [f"{x.thing} ({tilde(x.path, t.home)})" if x.path in tools else x.thing
-               for x in done if x.verb == "uninstall"]
+    hows = {id(x): plan.how(x, t) for x in done}
+    trashed = [tilde(x.path, t.home) for x in done if hows[id(x)] == "trash"] + trash_dirs
+    removed = [x.thing if hows[id(x)] == "pkg" else f"cask:{by_path[x.path].cask}" if hows[id(x)] == "brew" else
+               f"{tools[x.path].thing} ({tilde(x.path, t.home)})" for x in done if hows[id(x)] in ("uninstall", "brew", "pkg")]
     if added:
         print("Added to the lists:")
         print("\n".join("  " + s for s in added))
@@ -284,7 +342,7 @@ def cmd_tidy(a: argparse.Namespace, make_context: MakeContext, make_actions: Cal
     if failed:
         print("Not done:")
         print("\n".join("  " + s for s in failed))
-    if any(x.verb in ("adopt", "replace") for x in done):
+    if any(hows[id(x)] in ("adopt", "force") for x in done):
         info("The casks are installed already; the next dotkit apply records them.")
     if done and all_listed(ctx, t, repo, a):
         info("The lists have every installed cask now. With `homebrew.onActivation.cleanup = \"uninstall\"` in "

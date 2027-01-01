@@ -6,7 +6,7 @@
 # installs the cask, copies the app aside, uninstalls the cask, and puts the
 # copy back. The app then has the version of the cask, and Homebrew does not
 # know it. Then:
-#   1. dotkit tidy adopts the first app: brew install --cask --adopt.
+#   1. dotkit tidy adds the first app: brew install --cask --adopt.
 #   2. dotkit add cask:<token> adopts the second app through brew bundle,
 #      which passes --adopt.
 # Both times the bundle must stay the same directory (its inode), and a
@@ -14,11 +14,11 @@
 #   3. Command-line tools (TIDY.md, section 8.1): the CI job installs
 #      pycowsay with pipx before setup, and the wizard moves it to mise, so
 #      the pipx copy is an old copy. A copy of jq in ~/.local/bin is a file
-#      that dotkit has from Nix. tidy uninstalls the first and moves the
+#      that dotkit has from Nix. remove uninstalls the first and moves the
 #      second to the Trash.
 #   4. Installer packages (TIDY.md, section 8.2): two packages from
 #      pkgbuild. The file of the second one is deleted, so its receipt is
-#      stale. tidy proposes keep and uninstall, and uninstalls both: the
+#      stale. tidy proposes keep and remove, and removes both: the
 #      file of the first goes to a directory in the Trash, and pkgutil
 #      forgets both packages.
 set -euo pipefail
@@ -65,9 +65,10 @@ install_by_hand rectangle Rectangle.app
 inode=$(remember Rectangle.app)
 out=$("${dotkit[@]}" 'dotkit tidy -n')
 printf '%s\n' "$out"
-grep -Eq '^adopt +cask:rectangle +/Applications/Rectangle\.app' <<<"$out" || fail 'the plan does not adopt Rectangle.'
+grep -Eq '^add +cask:rectangle +/Applications/Rectangle\.app +#.*brew adopts the app in place' <<<"$out" ||
+  fail 'the plan does not adopt Rectangle.'
 plan=$(mktemp)
-echo 'adopt cask:rectangle /Applications/Rectangle.app' >"$plan"
+echo 'a cask:rectangle /Applications/Rectangle.app' >"$plan"
 "${dotkit[@]}" "dotkit tidy -y --plan '$plan'"
 rm -f "$plan"
 check_adopted rectangle Rectangle.app "$inode"
@@ -86,11 +87,13 @@ mkdir -p ~/.local/bin
 cp "$(/run/current-system/sw/bin/zsh -lc 'command -v jq')" ~/.local/bin/jq
 out=$("${dotkit[@]}" 'dotkit tidy -n')
 printf '%s\n' "$out"
-grep -Eq '^uninstall +pipx:pycowsay +' <<<"$out" || fail 'the plan does not uninstall pipx:pycowsay.'
-grep -Eq '^trash +~/\.local/bin/jq +# a file from an installer; dotkit has jq' <<<"$out" ||
-  fail 'the plan does not move ~/.local/bin/jq to the Trash.'
+grep -Eq '^remove +pipx:pycowsay +' <<<"$out" || fail 'the plan does not remove pipx:pycowsay.'
+grep -Eq '^remove +~/\.local/bin/jq +# a file from an installer; dotkit has jq' <<<"$out" ||
+  fail 'the plan does not remove ~/.local/bin/jq.'
+grep -Eq '^  .*/pipx uninstall pycowsay$' <<<"$out" || fail 'tidy -n does not show pipx uninstall pycowsay.'
+grep -Eq '^  trash ~/\.local/bin/jq$' <<<"$out" || fail 'tidy -n does not show the trash of ~/.local/bin/jq.'
 plan=$(mktemp)
-grep -E '^(uninstall +pipx:pycowsay|trash +~/\.local/bin/jq) ' <<<"$out" >"$plan"
+grep -E '^remove +(pipx:pycowsay|~/\.local/bin/jq) ' <<<"$out" >"$plan"
 "${dotkit[@]}" "dotkit tidy -y --plan '$plan'"
 rm -f "$plan"
 ! pipx list --short | grep -q '^pycowsay ' || fail 'pipx still has pycowsay.'
@@ -114,12 +117,12 @@ two=/usr/local/share/dotkit-tidy-e2e-two/two.txt
 sudo rm "$two"
 out=$("${dotkit[@]}" 'dotkit tidy -n')
 printf '%s\n' "$out"
-grep -Eq "^keep +pkg:dev\.dotkit\.e2e\.one +$one +# version 1\.0; uninstall moves 1 item to the Trash" <<<"$out" ||
+grep -Eq "^keep +pkg:dev\.dotkit\.e2e\.one +$one +# version 1\.0; remove moves 1 item to the Trash" <<<"$out" ||
   fail 'the plan does not keep dev.dotkit.e2e.one.'
-grep -Eq "^uninstall +pkg:dev\.dotkit\.e2e\.two +$two +# version 1\.0; no files of it are left" <<<"$out" ||
-  fail 'the plan does not uninstall dev.dotkit.e2e.two.'
+grep -Eq "^remove +pkg:dev\.dotkit\.e2e\.two +$two +# version 1\.0; no files of it are left" <<<"$out" ||
+  fail 'the plan does not remove dev.dotkit.e2e.two.'
 plan=$(mktemp)
-printf '%s\n' "uninstall pkg:dev.dotkit.e2e.one $one" "uninstall pkg:dev.dotkit.e2e.two $two" >"$plan"
+printf '%s\n' "remove pkg:dev.dotkit.e2e.one $one" "r pkg:dev.dotkit.e2e.two $two" >"$plan"
 "${dotkit[@]}" "dotkit tidy -y --plan '$plan'"
 rm -f "$plan"
 for n in one two; do

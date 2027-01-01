@@ -1,11 +1,14 @@
 # Pin updates (maintainers)
 
 `.github/workflows/pins.yml` runs `./dotkit pins --group <group> --write --json`
-for two groups of pins and keeps one pull request open for each group that
+for three groups of pins and keeps one pull request open for each group that
 has an eligible update. `routine` has the mise tools, the vendored wheels, the
 Zsh plugin commits in `flake.nix`, and the actions of the template workflows.
-`bootstrap` has the Nix version and tarball hash in `scripts/setup`. Each group
-publishes on its own, so a failed bootstrap check does not hold the routine
+`bootstrap` has the Nix version and tarball hash in `scripts/setup`. `overlay`
+has the mise release that `nix/mise.nix` builds while Nixpkgs has an older one.
+After a merge of it, each Mac builds mise from source once, for about 20
+minutes, so merge it for a fix that matters and not each week. When Nixpkgs has
+the version, `dotkit pins` says to remove the overlay. Each group publishes on its own, so a failed bootstrap check does not hold the routine
 updates. Nothing merges by itself.
 
 Dependabot keeps the actions of `.github/workflows/` and the branch inputs of
@@ -21,9 +24,9 @@ A lookup failure exits nonzero. Available updates alone do not. To use the
 launcher does not select the installed release. The command does not need
 `DOTFILES` and does not install tools.
 
-Use `./dotkit pins --group routine --write` or `--group bootstrap --write`
-to reproduce a proposed diff in a clean checkout. Neither command commits
-or pushes. On a regular week you need only review the PR.
+Use `./dotkit pins --group routine --write` (or `bootstrap`, or `overlay`)
+to reproduce a proposed diff in a clean checkout. The command does not commit
+or push. On a regular week you need only review the PR.
 
 ## What a run does
 
@@ -59,6 +62,7 @@ as on any pull request, because the App and not `GITHUB_TOKEN` pushes the branch
   same file modes. `routine`: `config/mise.toml`, `flake.nix`, `flake.lock`,
   `lib/dotkit/_vendor/**` (not `__init__.py` or `README.md`), and
   `templates/default/.github/workflows/*.yml`. `bootstrap`: `scripts/setup`.
+  `overlay`: `nix/mise.nix`.
   It rejects `.github/` of dotkit, because a workflow there would run on the
   pull request. It also rejects symlinks, submodules, and an update from a
   source outside the group. `SOURCE_FILES` in `pin_pr.py` is the list. Extend

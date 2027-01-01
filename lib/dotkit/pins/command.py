@@ -35,6 +35,8 @@ def allowed(path, sources):
         return 'bootstrap' in sources
     if path.startswith('lib/dotkit/_vendor/'):
         return 'vendor' in sources and path not in ('lib/dotkit/_vendor/__init__.py', 'lib/dotkit/_vendor/README.md')
+    if path == 'nix/mise.nix':
+        return 'overlay' in sources
     p = Path(path)
     return ('action' in sources and p.parent == Path('templates/default/.github/workflows')
             and p.suffix in ('.yml', '.yaml'))
@@ -69,15 +71,15 @@ def write_updates(root, head, updates, writers):
 
 def main(root, argv):
     parser = Parser(prog='dotkit pins', description='Check tool pins in the dotkit source checkout.')
-    parser.add_argument('--group', choices=('all', 'routine', 'bootstrap'), default='all', help='Select the pins to check.')
+    parser.add_argument('--group', choices=('all', 'routine', 'bootstrap', 'overlay'), default='all', help='Select the pins to check.')
     parser.add_argument('--write', action='store_true', help='Write eligible dotkit-owned updates in a clean checkout.')
     parser.add_argument('--json', action='store_true', help='Print the report as JSON.')
     args = parser.parse(argv)
-    from . import gitpins, releases
+    from . import gitpins, overlay, releases
 
     head = clean_head(root) if args.write else None
     rows, writers, errors = [], [], []
-    for module in (releases, gitpins):
+    for module in (releases, gitpins, overlay):
         found = []
         try:
             for row in module.scan(root, args.group):

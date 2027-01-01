@@ -4,9 +4,8 @@ fake upstream records."""
 from __future__ import annotations
 
 import hashlib
-import io
 import json
-import tarfile
+import subprocess
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -97,7 +96,7 @@ class Base(unittest.TestCase):
         self.write("lib/run.py", "if sys.version_info < (3, 9):\n    pass\n")
         self.write("scripts/setup", SETUP)
         for name, value in (("_now", lambda: NOW), ("_get", self.up.get), ("_get_dated", self.up.get_dated),
-                            ("_locked_nix", lambda root: self.up.locked),
+                            ("_locked_version", lambda root, package: self.up.locked),
                             ("_mise_latest", self.up.mise_latest)):
             p = mock.patch.object(releases, name, value)
             p.start()
@@ -222,16 +221,15 @@ class ScanTests(Base):
             self.rows("bootstrap")
 
 
-class ApplyTests(Base):
-    def tarball(self, version, script):
-        buf = io.BytesIO()
-        with tarfile.open(fileobj=buf, mode="w:xz") as tar:
-            data = script.encode()
-            info = tarfile.TarInfo(f"nix-{version}-aarch64-darwin/install-multi-user")
-            info.size = len(data)
-            tar.addfile(info, io.BytesIO(data))
-        return buf.getvalue()
+class LockedVersionTests(unittest.TestCase):
+    def test_drops_the_nixpkgs_patch_suffix(self):
+        for version in ("2.36.1+1", "2.36.1"):
+            done = subprocess.CompletedProcess([], 0, version.encode(), b"")
+            with self.subTest(version), mock.patch.object(releases.subprocess, "run", return_value=done):
+                self.assertEqual(releases._locked_version(Path("/"), "nixVersions.latest"), "2.36.1")
 
+
+class ApplyTests(Base):
     def serve(self, files):
         def download(url, dest):
             dest.write_bytes(files[url])
@@ -262,27 +260,20 @@ class ApplyTests(Base):
         self.assertEqual((self.root / releases.VENDOR).read_text(),
                          f"# c\ntomli==2.1.0 --hash=sha256:{hashlib.sha256(b'wheel').hexdigest()}\n")
 
-    def bootstrap(self, script):
+    def bootstrap(self):
         row = self.rows("bootstrap")["nix"]
-        body = self.tarball("2.36.0", script)
-        row.data["release"]["sha256"] = hashlib.sha256(body).hexdigest()
-        self.serve({row.data["release"]["url"]: body})
+        row.data["release"]["sha256"] = hashlib.sha256(b"tarball").hexdigest()
+        self.serve({row.data["release"]["url"]: b"tarball"})
         return row
 
-    def test_bootstrap_checks_the_installer_patch(self):
-        row = self.bootstrap('  cat "$profile_target"\n  cat "$profile_target"\n')
-        with self.assertRaisesRegex(ValueError, "2 profile lines"):
-            releases.apply(self.root, [row])
-        self.assertEqual((self.root / "scripts/setup").read_text(), SETUP)
-
     def test_bootstrap_rewrites_the_setup_pin(self):
-        row = self.bootstrap('x\n    cat "$profile_target"\n')
+        row = self.bootstrap()
         releases.apply(self.root, [row])
         self.assertEqual((self.root / "scripts/setup").read_text(),
                          SETUP.replace("2.35.2", "2.36.0").replace(SHA, row.data["release"]["sha256"]))
 
     def test_bootstrap_tarball_mismatch(self):
-        row = self.bootstrap('cat "$profile_target"\n')
+        row = self.bootstrap()
         row.data["release"]["sha256"] = "0" * 64
         with self.assertRaisesRegex(ValueError, "does not match the sha256"):
             releases.apply(self.root, [row])

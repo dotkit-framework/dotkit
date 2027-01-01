@@ -31,7 +31,8 @@ class DefaultTests(unittest.TestCase):
         m.cask("slack", apps=["Slack.app"], installed="4.52.182")
         m.cask("zed", apps=["Zed.app"], installed="1.25.3")
         got, listed, _ = self.lines(casks="slack\n")
-        self.assertEqual(got, {"Zed.app": ("add", "cask:zed", "from a cask, not in nix/casks.txt")})
+        self.assertEqual(got, {"Zed.app": ("add", "cask:zed", "from a cask, not in nix/casks.txt; add changes only the "
+                                                  "list")})
         self.assertEqual(listed, 1)
 
     def test_app_store_apps(self):
@@ -46,7 +47,8 @@ class DefaultTests(unittest.TestCase):
         m.commands.pop(f"mdls -raw -name kMDItemAppStoreAdamID {m.h.apps / 'Odd.app'}")
         got, listed, _ = self.lines(mas="409201541 Pages\n")
         self.assertEqual(listed, 1)
-        self.assertEqual(got["Numbers.app"], ("add", "mas:409203825", "from the App Store, not in nix/mas.txt"))
+        self.assertEqual(got["Numbers.app"], ("add", "mas:409203825", "from the App Store, not in nix/mas.txt; "
+                                                                  "add changes only the list"))
         self.assertEqual(got["Pixelmator Pro.app"][:2], ("add", "mas:1289583905"))
         self.assertIn("cask pixelmator-pro has it too, but the App Store data and license do not carry over",
                       got["Pixelmator Pro.app"][2])
@@ -73,7 +75,7 @@ class DefaultTests(unittest.TestCase):
         m.cask("tailscale-app", quit=["io.tailscale.ipn.macsys"], pkg=True)
         verb, thing, note = self.lines()[0]["Tailscale.app"]
         self.assertEqual((verb, thing), ("keep", ""))
-        self.assertTrue(note.endswith("so tidy does not change it; or: replace cask:tailscale-app"), note)
+        self.assertTrue(note.endswith("so tidy does not change it; or: add cask:tailscale-app"), note)
 
     def test_no_cask_another_edition_and_several_casks(self):
         m = self.m
@@ -99,25 +101,34 @@ class DefaultTests(unittest.TestCase):
             m.cask(name.lower(), apps=[f"{name}.app"], quit=[f"com.example.{name.lower()}"], version=cask_version,
                    auto_updates=auto)
         got, _, _ = self.lines()
-        self.assertEqual(got["Auto.app"], ("adopt", "cask:auto", "by hand; the cask auto-updates"))
-        self.assertEqual(got["Same.app"], ("adopt", "cask:same", "by hand; 2.1, the same as the cask"))
-        self.assertEqual(got["Older.app"], ("replace", "cask:older", "by hand; 3.6.14, the cask has 3.7.21"))
-        self.assertEqual(got["Newer.app"], ("keep", "", "by hand; 2.0, the cask newer has 1.9, so replace would "
-                                                        "make it older"))
+        self.assertEqual(got["Auto.app"], ("add", "cask:auto", "by hand; the cask auto-updates, so brew adopts the "
+                                                               "app in place"))
+        self.assertEqual(got["Same.app"], ("add", "cask:same", "by hand; 2.1, the same as the cask, so brew adopts the "
+                                                               "app in place"))
+        self.assertEqual(got["Older.app"], ("add", "cask:older", "by hand; add installs 3.7.21 of the cask over "
+                                                                 "3.6.14"))
+        self.assertEqual(got["Newer.app"], ("keep", "", "by hand; 2.0, the cask newer has 1.9, so add would install "
+                                                        "an older version over it"))
         self.assertEqual(got["Odd.app"][:2], ("keep", ""))
         self.assertIn("dotkit cannot compare it with 4215", got["Odd.app"][2])
 
     def test_a_pkg_cask_and_a_running_app(self):
         m = self.m
         m.app("zoom.us.app", "us.zoom.xos", "6.0")
-        m.cask("zoom", delete=["/Applications/zoom.us.app"], quit=["us.zoom.xos"], pkg=True)
+        m.cask("zoom", delete=["/Applications/zoom.us.app"], quit=["us.zoom.xos"], pkg=True, version="7.0")
+        m.app("Newer.app", "com.example.newer", "2.0")
+        m.cask("newer", delete=["/Applications/Newer.app"], quit=["com.example.newer"], pkg=True, version="1.9")
         m.app("Joplin.app", "net.cozic.joplin-desktop", "3.6.14")
         m.cask("joplin", apps=["Joplin.app"], quit=["net.cozic.joplin-desktop"], version="3.7.21")
         m.procs = [f"{m.h.apps}/Joplin.app/Contents/MacOS/Joplin"]
         got, _, _ = self.lines()
-        self.assertEqual(got["zoom.us.app"], ("replace", "cask:zoom", "by hand; the cask zoom runs the vendor "
-                                                                      "installer, which can ask for your password"))
-        self.assertEqual(got["Joplin.app"][2], "by hand; 3.6.14, the cask has 3.7.21; it runs, and tidy quits it first")
+        self.assertEqual(got["zoom.us.app"], ("add", "cask:zoom", "by hand; brew runs the installer of the cask zoom, "
+                                                                  "which can ask for your password: 7.0 of the cask "
+                                                                  "over 6.0"))
+        self.assertEqual(got["Newer.app"], ("keep", "", "by hand; 2.0, the cask newer has 1.9, so add would install an "
+                                                        "older version over it"))
+        self.assertEqual(got["Joplin.app"][2], "by hand; add installs 3.7.21 of the cask over 3.6.14; it runs, and "
+                                               "tidy quits it first")
 
     def test_a_cask_that_names_other_bundle_ids(self):
         """Raspberry Pi Imager: org.raspberrypi in the app, com.raspberrypi in the cask. replace becomes keep."""
@@ -132,8 +143,8 @@ class DefaultTests(unittest.TestCase):
         self.assertEqual(got["Raspberry Pi Imager.app"][:2], ("keep", ""))
         self.assertTrue(got["Raspberry Pi Imager.app"][2].endswith(
             "the cask names com.raspberrypi.imagingutility, not org.raspberrypi.imagingutility, so check that the "
-            "app data follows; or: replace cask:raspberry-pi-imager"))
-        self.assertEqual(got["MonitorControl.app"][:2], ("adopt", "cask:monitorcontrol"))
+            "app data follows; or: add cask:raspberry-pi-imager"))
+        self.assertEqual(got["MonitorControl.app"][:2], ("add", "cask:monitorcontrol"))
 
     def test_the_order_of_the_lines(self):
         m = self.m
@@ -145,7 +156,8 @@ class DefaultTests(unittest.TestCase):
         _, _, t = self.lines()
         lines, _ = plan.defaults(t, declared_of(m.context(), self.repo, {}))
         self.assertEqual([(x.verb, os.path.basename(x.path)) for x in lines],
-                         [("adopt", "A.app"), ("replace", "b.app"), ("keep", "C.app")])
+                         [("add", "A.app"), ("add", "b.app"), ("keep", "C.app")])
+        self.assertEqual([plan.how(x, t) for x in lines], ["adopt", "force", ""])
 
 
 class TextTests(unittest.TestCase):
@@ -163,27 +175,47 @@ class TextTests(unittest.TestCase):
         os.chmod(m.app("Locked.app", "com.example.locked"), 0o555)
         for n in range(1, 4):
             m.app(f"Extra{n}.app", f"com.example.extra{n}")
+        m.app("Newer.app", "com.example.newer", "2.0")
+        m.cask("newer", apps=["Newer.app"], quit=["com.example.newer"], version="1.9")
+        m.app("Odd.app", "com.example.odd", "Build")
+        m.cask("odd", apps=["Odd.app"], quit=["com.example.odd"], version="4215")
+        m.paths["mas"] = "/opt/homebrew/bin/mas"
+        m.app("Pages.app", "com.apple.iWork.Pages", mas=409201541)
         self.repo = m.h.home / ".dotfiles"
+        (self.repo / "nix").mkdir(parents=True)
+        (self.repo / "nix/casks.txt").write_text("listed\n")
+        m.app("Listed.app", "com.example.listed")
+        m.cask("listed", apps=["Listed.app"], installed="1.0")
         self.t = m.scan()
-        self.lines, self.listed = plan.defaults(self.t, declared_of(m.context(), self.repo, {}))
+        self.declared = declared_of(m.context(), self.repo, {})
+        self.lines, self.listed = plan.defaults(self.t, self.declared)
 
     def test_render_and_parse_again(self):
         text = plan.render(self.lines, self.t, self.listed)
-        self.assertIn("# dotkit tidy: 8 apps.", text)
-        self.assertIn("\nadopt    cask:slack   " + str(self.m.h.apps / "Slack.app"), text)
-        self.assertIn("\nkeep                  ~/Applications/Old Thing.app", text)
+        self.assertIn("# dotkit tidy: 11 apps.", text)
+        self.assertIn("# a, add     add the app to the lists.", text)
+        self.assertIn("# r, remove  remove it:", text)
+        self.assertIn("# k, keep    change nothing.", text)
+        self.assertIn("\nadd      cask:slack     " + str(self.m.h.apps / "Slack.app"), text)
+        self.assertIn("\nkeep                    ~/Applications/Old Thing.app", text)
         parsed, errors = plan.parse(text, self.t)
         self.assertEqual(errors, [])
+        # A keep line gets no thing; an add line without one would get it from the scan (test_letters).
         self.assertEqual([(x.verb, x.thing, x.path) for x in parsed], [(x.verb, x.thing, x.path) for x in self.lines])
-        self.assertEqual(plan.check(parsed, self.t), ([], []))
+        self.assertEqual(plan.check(parsed, self.t, self.declared), ([], []))
 
     def check(self, text):
         """As cli.py does: brew info of the casks that you chose, then the check."""
         parsed, errors = plan.parse(text, self.t)
         self.t.casks.update(apps.cask_infos(self.m.context(), self.t, [x.token for x in parsed
                                                                        if x.token and x.token not in self.t.casks]))
-        errs, notes = plan.check(parsed, self.t)
+        errs, notes = plan.check(parsed, self.t, self.declared)
         return errors + errs, notes
+
+    def hows(self, text):
+        errors, _ = self.check(text)
+        self.assertEqual(errors, [])
+        return [plan.how(x, self.t) for x in plan.parse(text, self.t)[0]]
 
     def test_errors(self):
         where = self.m.h.apps
@@ -191,49 +223,104 @@ class TextTests(unittest.TestCase):
             "# a comment",
             "",
             "fix cask:slack /Applications/Slack.app",
-            "adopt cask:slack",
+            "add cask:slack",
             f"keep {where}/Nothing.app",
-            f"adopt {where}/Slack.app",
-            f"adopt cask:no-such {where}/Extra1.app",
-            f"adopt cask:zoom {where}/Extra2.app",
-            f"trash {where}/Zed.app",
-            f"trash {where}/Locked.app",
-            f"add cask:joplin {where}/Joplin.app",
+            f"add {where}/Extra2.app",
+            f"add cask:no-such {where}/Extra1.app",
+            f"add cask:Joplin {where}/Joplin.app",
+            f"remove {where}/Locked.app",
+            f"remove {where}/Listed.app",
             f"add mas:1 {where}/Extra3.app",
+            f"add brew:jq {where}/Odd.app",
             f"keep {where}/Zed.app",
-            f"adopt cask:zed {where}/Zed.app  # the comment is ignored",
+            f"a cask:zed {where}/Zed.app  # the comment is ignored",
             "keep ~/Applications/Old Thing.app",
             "keep ~/Applications/Old Thing.app",
         ])
         errors, _ = self.check(text)
         self.assertEqual(errors, [
-            "line 3: `fix` is not a verb. Use adopt, replace, add, uninstall, keep, trash.",
+            "line 3: `fix` is not a verb. Use add, remove, or keep, or their first letters.",
             "line 4: the line has no path.",
             "line 5: " + str(where / "Nothing.app") + " is not an app or a tool of the scan.",
-            "line 6: adopt needs a cask: adopt cask:<token> <path>.",
+            "line 6: the scan found no cask for Extra2.app. Name one: add cask:<token> <path>.",
             "line 7: Homebrew has no cask `no-such`.",
-            "line 8: the cask zoom runs an installer, so it has nothing to adopt. Use replace.",
-            "line 9: the cask zed has the app. Use `dotkit remove cask:zed` to uninstall it.",
-            "line 10: Locked.app is owned by " + self.m.found(self.t, "Locked.app").owner +
+            "line 8: `Joplin` is not a cask token.",
+            "line 9: Locked.app is owned by " + self.m.found(self.t, "Locked.app").owner +
             ", so tidy cannot move it to the Trash.",
-            "line 11: add is for an app from a cask or the App Store. Use adopt or replace.",
-            "line 12: Extra3.app is not the App Store app 1.",
-            "line 13: " + str(where / "Zed.app") + " has another line already.",
+            "line 10: the lists have the cask listed, so dotkit apply would install it again. Use "
+            "`dotkit remove cask:listed`.",
+            "line 11: Extra3.app is not the App Store app 1.",
+            "line 12: add takes cask:<token> or mas:<id> for an app, not brew:jq.",
             "line 14: " + str(where / "Zed.app") + " has another line already.",
             "line 16: ~/Applications/Old Thing.app has another line already.",
         ])
 
-    def test_a_cask_that_has_the_app_already(self):
-        errors, _ = self.check(f"adopt cask:zed {self.m.h.apps}/Zed.app\n")
-        self.assertEqual(errors, ["line 1: the cask zed has the app already. Use add or keep."])
+    def test_old_verbs_name_the_new_verb(self):
+        where = self.m.h.apps
+        errors, _ = self.check("\n".join([f"adopt cask:slack {where}/Slack.app", f"replace cask:joplin {where}/Joplin.app",
+                                          f"trash {where}/Extra1.app", f"uninstall {where}/Extra2.app"]))
+        self.assertEqual(errors, [
+            "line 1: `adopt` is an old verb. Use add or a: tidy selects how from the scan.",
+            "line 2: `replace` is an old verb. Use add or a: tidy selects how from the scan.",
+            "line 3: `trash` is an old verb. Use remove or r: tidy selects how from the scan.",
+            "line 4: `uninstall` is an old verb. Use remove or r: tidy selects how from the scan.",
+        ])
+
+    def test_letters_and_a_line_without_its_thing(self):
+        """a, r, and k are the verbs too, in either case. add without a thing takes the thing of the scan."""
+        where = self.m.h.apps
+        text = f"a {where}/Slack.app\nA {where}/Zed.app\nr {where}/Extra1.app\nk {where}/Extra2.app\n" \
+               f"add {where}/Pages.app\n"
+        parsed, errors = plan.parse(text, self.t)
+        self.assertEqual(errors, [])
+        self.assertEqual([(x.verb, x.thing) for x in parsed], [("add", "cask:slack"), ("add", "cask:zed"),
+                                                               ("remove", ""), ("keep", ""),
+                                                               ("add", "mas:409201541")])
+        self.assertEqual(self.hows(text), ["adopt", "list", "trash", "", "list"])
+
+    def test_add_selects_how_from_the_scan(self):
+        where = self.m.h.apps
+        self.assertEqual(self.hows("\n".join([
+            f"add cask:slack {where}/Slack.app",  # the cask auto-updates
+            f"add cask:zed {where}/Zed.app",  # the cask has the app already: only the list
+            f"add cask:joplin {where}/Joplin.app",  # older than the cask
+            f"add {where}/Newer.app",  # newer than the cask
+            f"add {where}/Odd.app",  # versions that dotkit cannot compare: brew's adopt checks them
+            f"add cask:zoom {where}/Extra1.app",  # a pkg cask
+        ])), ["adopt", "list", "force", "force", "adopt", "force"])
+
+    def test_remove_selects_how_from_the_scan(self):
+        where = self.m.h.apps
+        # An app of a cask that the lists do not have, an app by hand (tidy ignores its thing), an App Store app.
+        self.assertEqual(self.hows(f"remove {where}/Zed.app\nremove cask:slack ~/Applications/Old Thing.app\n"
+                                   f"r {where}/Pages.app\n"), ["brew", "trash", "trash"])
 
     def test_notes(self):
-        errors, notes = self.check(f"replace cask:zed {self.m.h.apps}/Slack.app\n")
-        self.assertEqual((errors, notes), ([], ["line 1: you chose the cask zed; the scan proposed slack."]))
+        errors, notes = self.check(f"add cask:zed {self.m.h.apps}/Slack.app\nadd cask:slack {self.m.h.apps}/Pages.app\n")
+        self.assertEqual(errors, [])
+        self.assertEqual(notes, ["line 1: you chose the cask zed; the scan proposed slack.",
+                                 "line 2: you chose the cask slack; the scan proposed none.",
+                                 "line 2: Pages.app is from the App Store. The cask copy does not get its App Store "
+                                 "data and license."])
 
     def test_commands(self):
-        x = plan.Line("trash", str(self.m.h.home / "Applications/Old Thing.app"))
-        self.assertEqual(plan.commands([x], self.t), ["trash ~/'Applications/Old Thing.app'"])
+        where, home = self.m.h.apps, self.m.h.home
+        self.m.found(self.t, "Joplin.app").running = True
+        lines = [plan.Line("remove", str(home / "Applications/Old Thing.app")),
+                 plan.Line("add", f"{where}/Slack.app", "cask:slack"),
+                 plan.Line("add", f"{where}/Joplin.app", "cask:joplin"),
+                 plan.Line("add", f"{where}/Newer.app", "cask:newer"),
+                 plan.Line("add", f"{where}/Zed.app", "cask:zed"),
+                 plan.Line("remove", f"{where}/Zed.app")]
+        self.assertEqual(plan.commands(lines, self.t), [
+            "trash ~/'Applications/Old Thing.app'",
+            f"brew install --cask --adopt slack    ({where}/Slack.app)",
+            f"quit Joplin.app, then brew install --cask --force joplin    ({where}/Joplin.app: 3.7.21 of the cask over "
+            "3.6.14)",
+            f"brew install --cask --force newer    ({where}/Newer.app: DOWNGRADE: 1.9 of the cask over 2.0)",
+            f"add cask:zed to nix/casks.txt    ({where}/Zed.app)",
+            f"brew uninstall --cask zed    ({where}/Zed.app; its data stays)",
+        ])
 
 
 class VersionTests(unittest.TestCase):

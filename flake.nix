@@ -19,8 +19,8 @@
     # put the new commit here, and apply. The comment is the release that
     # `git describe --tags` shows for the commit.
     zsh-completions = {
-      # 0.36.0-198
-      url = "github:zsh-users/zsh-completions/496e684ffa1bc6bb7f89aada79943a40f10b2a00";
+      # 0.36.0-204
+      url = "github:zsh-users/zsh-completions/bb0a038d1f15020cfe5236e6979cf917bb004791";
       flake = false;
     };
     zsh-history-substring-search = {

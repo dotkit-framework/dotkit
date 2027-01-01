@@ -20,7 +20,14 @@ concurrency:
 jobs:
   audit:
     name: dotkit audit
-    runs-on: macos-26
+    # GitHub often does not pick up a job for its arm64 Macs and cancels it
+    # after 15 minutes. So the runs of main and of the maintainer use Tart, as
+    # in ci.yml. A job waits there until the Mac of the runner is awake.
+    runs-on: >-
+      ${{ vars.DOTKIT_TART_CI == 'true' &&
+          ((github.event_name == 'schedule' && github.ref == 'refs/heads/main') ||
+           (github.event_name == 'workflow_dispatch' && github.actor == 'podkovyrin')) &&
+          'dotkit-tart' || 'macos-26' }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -48,4 +55,4 @@ jobs:
           # gh opens the issues; mise reads the GitHub releases.
           GH_TOKEN: ${{ github.token }}
           GITHUB_TOKEN: ${{ github.token }}
-        run: nix shell --inputs-from . nixpkgs#mise -c ./dotkit audit --config-only --issues
+        run: nix shell --inputs-from . nixpkgs#mise nixpkgs#gh -c ./dotkit audit --config-only --issues

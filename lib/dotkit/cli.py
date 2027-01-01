@@ -329,9 +329,9 @@ COMMANDS: Dict[str, Command] = {
     "tidy": Command("Mac", "Give the apps of this Mac a clean source, and remove old copies.", _tidy,
                     "Finds the apps from a DMG or an installer that have a cask, the App Store apps that the\n"
                     "lists do not have, old copies of tools that dotkit has (npm, pipx, uv, cargo, Homebrew,\n"
-                    "files), and .pkg installer packages. Opens the plan in your editor, asks once, then\n"
-                    "installs the casks, adds them to the lists, and uninstalls what you chose. App data\n"
-                    "stays. See lib/dotkit/migrate/TIDY.md."),
+                    "files), and .pkg installer packages. Opens the plan in your editor, where each line\n"
+                    "is add, remove, or keep (a, r, k). Asks once, then installs the casks, adds them to\n"
+                    "the lists, and removes what you chose. App data stays. See lib/dotkit/migrate/TIDY.md."),
     "rollback": Command("Recovery", "Go back to the previous Nix generation.", _rollback,
                         "Homebrew and mise do not roll back."),
     "clean": Command("Recovery", "Delete old Nix generations, Homebrew downloads, and mise versions.", _clean,

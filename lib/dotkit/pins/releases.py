@@ -14,7 +14,6 @@ import os
 import re
 import subprocess
 import sys
-import tarfile
 import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -29,12 +28,12 @@ MISE = "config/mise.toml"
 VENDOR = "lib/dotkit/_vendor/vendor.txt"
 SETUP = "scripts/setup"
 RUN = "lib/run.py"
-GROUPS = {"all": ("mise", "vendor", "bootstrap"), "routine": ("mise", "vendor"), "bootstrap": ("bootstrap",)}
+GROUPS = {"all": ("mise", "vendor", "bootstrap"), "routine": ("mise", "vendor"), "bootstrap": ("bootstrap",),
+          "overlay": ()}
 DEFAULT_COOLDOWN = timedelta(days=7)
 SYSTEM = "aarch64-darwin"
 NIX = "https://releases.nixos.org/nix"
 NUMERIC = re.compile(r"\d+(\.\d+)+")
-PROFILE_LINE = 'cat "$profile_target"'
 
 
 @dataclass(frozen=True)
@@ -102,16 +101,17 @@ def _download(url: str, dest: Path) -> None:
     _curl(["--output", str(dest), url])
 
 
-def _locked_nix(root: Path) -> str:
-    """The Nix of nix.package (nixVersions.latest) in the Nixpkgs of flake.lock."""
-    attr = f"nixpkgs#legacyPackages.{SYSTEM}.nixVersions.latest.version"
+def _locked_version(root: Path, package: str) -> str:
+    """The version of a package in the Nixpkgs of flake.lock, without the overlays of dotkit."""
+    attr = f"nixpkgs#legacyPackages.{SYSTEM}.{package}.version"
     try:
         p = subprocess.run(["nix", "eval", "--raw", "--inputs-from", str(root), attr], capture_output=True)
     except FileNotFoundError:
-        raise ValueError("nix is needed to read the Nix version of the locked Nixpkgs.") from None
+        raise ValueError(f"nix is needed to read the {package} of the locked Nixpkgs.") from None
     if p.returncode:
-        raise ValueError(f"cannot read the Nix version of the locked Nixpkgs: {p.stderr.decode(errors='replace').strip()}")
-    return p.stdout.decode().strip()
+        raise ValueError(f"cannot read the {package} of the locked Nixpkgs: {p.stderr.decode(errors='replace').strip()}")
+    # Nixpkgs adds "+1" to the version of a release that it patches: 2.36.1+1.
+    return p.stdout.decode().strip().split("+")[0]
 
 
 def _json(url: str):
@@ -414,7 +414,7 @@ def _scan_bootstrap(root: Path, now: datetime) -> Iterator[Pin]:
     script = _get(f"{NIX}/nix-{current}/install")
     if _installer_hash(script, current) != sha:
         raise ValueError(f"{SETUP}: the sha256 of Nix {current} is not the one of its official installer.")
-    locked = _locked_nix(root)
+    locked = _locked_version(root, "nixVersions.latest")  # nix.package of nix/darwin.nix
     releases = []
     for v in _nix_versions():
         url = f"https://github.com/NixOS/nix/compare/{current}...{v}"
@@ -430,20 +430,6 @@ def _scan_bootstrap(root: Path, now: datetime) -> Iterator[Pin]:
     yield _row("bootstrap", "nix", SETUP, current, releases, DEFAULT_COOLDOWN, now, {"locked": locked})
 
 
-def check_installer(tarball: Path, version: str) -> None:
-    """The setup patch of install-multi-user needs exactly one line `cat "$profile_target"`."""
-    member = f"nix-{version}-{SYSTEM}/install-multi-user"
-    try:
-        with tarfile.open(tarball, "r:xz") as tar:
-            f = tar.extractfile(member)
-            text = f.read().decode(errors="replace") if f else ""
-    except (tarfile.TarError, KeyError, OSError) as e:
-        raise ValueError(f"cannot read {member} of the Nix tarball: {e}") from None
-    n = sum(line.lstrip(" ") == PROFILE_LINE for line in text.splitlines())
-    if n != 1:
-        raise ValueError(f"Nix {version}: install-multi-user has {n} profile lines for the setup patch, expected one.")
-
-
 def _apply_bootstrap(root: Path, rows: Sequence[Pin]) -> None:
     (r,) = rows
     release = r.data["release"]
@@ -452,7 +438,6 @@ def _apply_bootstrap(root: Path, rows: Sequence[Pin]) -> None:
         _download(release["url"], tarball)
         if _sha256(tarball) != release["sha256"]:
             raise ValueError(f"Nix {r.eligible}: the tarball does not match the sha256 of its official installer.")
-        check_installer(tarball, r.eligible)
     path = root / SETUP
     text = path.read_text(encoding="utf-8")
     if _setup_pin(text)[0] != r.current:

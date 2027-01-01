@@ -97,8 +97,9 @@ def days_old(epoch: float) -> float:
     return (now() - epoch) / 86400
 
 
-def github_releases(repo: str) -> List[dict]:
-    """The releases of repo, newest first, from the GitHub API. GITHUB_TOKEN, when set, raises the
+def github_releases(repo: str, until: str = "") -> List[dict]:
+    """The releases of repo, newest first, from the GitHub API. With until, a tag, the older pages than the one
+    with that release stay unread. GITHUB_TOKEN, when set, raises the
     rate limit; curl reads the header from stdin, so the token is not in the process list."""
     token = os.environ.get("GITHUB_TOKEN", "")
     auth = ["-H", "@-"] if token else []
@@ -118,7 +119,7 @@ def github_releases(repo: str) -> List[dict]:
         if not isinstance(batch, list):
             raise ValueError(f"the releases of {repo} are not a JSON list.")
         out += batch
-        if len(batch) < 100:
+        if len(batch) < 100 or until and any(r.get("tag_name") == until for r in batch):
             return out
     raise ValueError(f"{repo} has more than 1000 releases.")
 
@@ -289,7 +290,7 @@ def check_action(repo: str, pins: List[Tuple[str, str, str, str]]) -> List[Pin]:
 
 
 def scan(root: Path, group: str) -> Iterator[Pin]:
-    if group == "bootstrap":
+    if group not in ("all", "routine"):
         return
     jobs = []
     for name, node in sorted(lock_inputs(root).items()):
