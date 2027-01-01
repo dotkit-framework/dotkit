@@ -140,7 +140,8 @@ in the lists. When no cask has the app yet, brew installs the cask in place
 auto-updates, and else over the app (`--force`). `remove` moves an app to
 the Trash, or uninstalls the cask of an app that the lists do not have.
 `keep` changes nothing. Tidy opens the plan in your editor, checks it, shows
-the commands, and asks once. When brew cannot adopt an app, tidy asks before
+the commands, and asks once. When a line has an error, tidy opens your plan
+again with the error above that line. When brew cannot adopt an app, tidy asks before
 it installs the cask over the app. Then it adds the casks and App Store apps
 to `nix/casks.txt` and `nix/mas.txt`. The app data in `~/Library` stays:
 tidy never touches it. Apps from Setapp, JetBrains Toolbox, and Apple, and

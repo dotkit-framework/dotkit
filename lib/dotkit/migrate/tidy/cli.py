@@ -6,6 +6,7 @@ import argparse
 import getpass
 import json
 import os
+import shlex
 import socket
 import subprocess
 import sys
@@ -74,12 +75,35 @@ def changed(app: apps.App) -> bool:
     return apps.read_info(Path(app.path))[:2] != (app.bundle_id, app.version)
 
 
-def ask(question: str) -> bool:
-    """Ask on the terminal; the default is no."""
+def ask(question: str, default: bool = False) -> bool:
+    """Ask on the terminal. Enter gives the default; the end of the input is a no."""
     sys.stdout.flush()
-    sys.stderr.write(f"{question} [y/N] ")
+    sys.stderr.write(f"{question} {'[Y/n]' if default else '[y/N]'} ")
     sys.stderr.flush()
-    return sys.stdin.readline().strip().lower() in ("y", "yes")
+    answer = sys.stdin.readline()
+    return default if answer.strip() == "" and answer else answer.strip().lower() in ("y", "yes")
+
+
+def save_plan(text: str) -> None:
+    """Keep an edited plan that did not run, and say how to continue with it."""
+    fd, path = tempfile.mkstemp(prefix="dotkit-tidy-plan-", suffix=".txt")  # mode 0600
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(text)
+    info(f"Your plan is in {path}. To continue, edit it, then run:\n  dotkit tidy --plan {shlex.quote(path)}")
+
+
+def edit_again(text: str, errors: List[str], edit: Edit, env: Mapping[str, str]) -> Optional[str]:
+    """The plan after another round of the editor, or None when you stop; the plan then goes to a file."""
+    try:
+        again = edit(plan.mark(text, errors), env) if ask("Edit the plan again?", default=True) else None
+    except KeyboardInterrupt:
+        info("")
+        again = None
+    if again is None:
+        info("Nothing changed.")
+        save_plan(text)
+        return None
+    return plan.unmark(again)
 
 
 def apply_tool(tool: Tool, actions: Actions) -> Tuple[bool, str]:
@@ -225,17 +249,25 @@ def cmd_tidy(a: argparse.Namespace, make_context: MakeContext, make_actions: Cal
         if edited is None:
             info("dotkit tidy: the editor failed. Nothing changed.")
             return 1
-    if not any(s.strip() and not s.strip().startswith("#") for s in edited.splitlines()):
-        info("Stopped: the plan is empty. Nothing changed.")
-        return 1
-    parsed, errors = plan.parse(edited, t)
-    t.casks.update(apps.cask_infos(ctx, t, sorted({x.token for x in parsed if x.token and x.token not in t.casks})))
-    errs, notes = plan.check(parsed, t, declared)
-    if errors + errs:
-        for e in errors + errs:
+    while True:
+        if not any(s.strip() and not s.strip().startswith("#") for s in edited.splitlines()):
+            info("Stopped: the plan is empty. Nothing changed.")
+            return 1
+        parsed, errors = plan.parse(edited, t)
+        t.casks.update(apps.cask_infos(ctx, t, sorted({x.token for x in parsed if x.token and x.token not in t.casks})))
+        errs, notes = plan.check(parsed, t, declared)
+        errors += errs
+        if not errors:
+            break
+        for e in errors:
             info(f"dotkit tidy: {e}")
-        info("Nothing changed. Fix the plan, and run dotkit tidy again.")
-        return 2
+        if a.plan or a.yes:
+            info("Nothing changed. Fix the plan, and run dotkit tidy again.")
+            return 2
+        again = edit_again(edited, errors, edit, ctx.env)
+        if again is None:
+            return 2
+        edited = again
     for n in notes:
         info(n)
     todo = [x for x in parsed if x.verb != "keep"]
@@ -252,6 +284,8 @@ def cmd_tidy(a: argparse.Namespace, make_context: MakeContext, make_actions: Cal
     sys.stdout.flush()
     if not a.yes and not ask("Tidy now?"):
         info("dotkit tidy: nothing changed.")
+        if not a.plan and edited != text:
+            save_plan(edited)
         return 1
     actions = make_actions(t.brew)
     by_path = {x.path: x for x in t.apps}

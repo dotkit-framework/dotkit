@@ -80,7 +80,7 @@ class TidyTests(unittest.TestCase):
         (self.repo / "nix/casks.txt").write_text("ghostty\n")
         self.actions = None
 
-    def run_tidy(self, plan_text=None, answer="y\n", hook=None, dry_run=False, yes=False, tty=True, **fake):
+    def run_tidy(self, plan_text=None, answer="y\n", hook=None, dry_run=False, yes=False, tty=True, edits=None, **fake):
         if plan_text is not None:
             p = self.m.h.root / "plan.txt"
             p.write_text(plan_text)
@@ -93,11 +93,21 @@ class TidyTests(unittest.TestCase):
             self.actions = FakeActions(brew, **fake)
             return self.actions
 
+        rounds = iter(edits or ())
+        self.opened = []
+
+        def edit(text, env):
+            if edits is None:
+                self.fail("the editor opens only without --plan")
+            self.opened.append(text)
+            change = next(rounds)
+            return change(text) if callable(change) else change
+
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), \
-                mock.patch("sys.stdin", Answer(answer, hook, tty)):
-            code = cli.cmd_tidy(a, lambda home, b: ctx, make_actions,
-                                edit=lambda text, env: self.fail("the editor opens only without --plan"))
+                mock.patch("sys.stdin", Answer(answer, hook, tty)), \
+                mock.patch.object(cli.tempfile, "tempdir", str(self.m.h.root)):
+            code = cli.cmd_tidy(a, lambda home, b: ctx, make_actions, edit=edit)
         return code, out.getvalue(), err.getvalue()
 
     def app(self, name):
@@ -203,6 +213,52 @@ class TidyTests(unittest.TestCase):
         self.assertEqual((code, self.actions), (2, None))
         self.assertIn("dotkit tidy: line 1: `adopt` is an old verb. Use add or a", err)
         self.assertIn("dotkit tidy: line 2: /Applications/Nope.app is not an app or a tool of the scan.", err)
+
+    def saved(self):
+        return [p.read_text() for p in self.m.h.root.glob("dotkit-tidy-plan-*.txt")]
+
+    def test_an_error_opens_the_edited_plan_again(self):
+        bad = f"# mine\nr {self.app('Old.app')}\ndrop {self.app('Zed.app')}\n"
+        code, _, err = self.run_tidy(edits=[bad, lambda text: text.replace("drop", "k")], answer="\ny\n")
+        self.assertEqual(code, 0, err)
+        self.assertIn("dotkit tidy: line 3: `drop` is not a verb.", err)
+        self.assertEqual(self.opened[1], f"# mine\nr {self.app('Old.app')}\n# ERROR: `drop` is not a verb. Use add, "
+                                         "remove, or keep, or their first letters.\n"
+                                         f"drop {self.app('Zed.app')}\n")
+        self.assertEqual(self.actions.calls, ["quit com.example.old", "trash Old.app"])
+        self.assertEqual(self.saved(), [])
+
+    def test_the_marks_of_the_last_round_go_away(self):
+        """Round 2 fixes the first error and makes another one: round 3 shows only the new one."""
+        slack, old = self.app("Slack.app"), self.app("Old.app")
+        code, _, err = self.run_tidy(edits=[f"drop {old}\n", lambda text: text.replace("drop", "k") + f"x {slack}\n",
+                                            lambda text: text.replace("x ", "k ")], answer="y\n\n")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.opened[2].count("# ERROR: "), 1)
+        self.assertIn(f"k {old}\n# ERROR: `x` is not a verb.", self.opened[2])
+
+    def test_a_plan_that_you_stop_editing_goes_to_a_file(self):
+        bad = f"drop {self.app('Zed.app')}\n"
+        for answer, hook in (("n\n", None), ("", None), ("", lambda: (_ for _ in ()).throw(KeyboardInterrupt))):
+            with self.subTest(answer=answer, interrupt=hook is not None):
+                code, _, err = self.run_tidy(edits=[bad], answer=answer, hook=hook)
+                self.assertEqual(code, 2)
+                self.assertIn("dotkit tidy --plan ", err)
+                self.assertEqual(self.saved(), [bad])
+                self.assertIsNone(self.actions)
+                for p in self.m.h.root.glob("dotkit-tidy-plan-*.txt"):
+                    self.assertEqual(p.stat().st_mode & 0o777, 0o600)
+                    p.unlink()
+
+    def test_an_editor_that_fails_in_the_second_round_keeps_the_plan(self):
+        bad = f"drop {self.app('Zed.app')}\n"
+        self.assertEqual(self.run_tidy(edits=[bad, None], answer="y\n")[0], 2)
+        self.assertEqual(self.saved(), [bad])
+
+    def test_a_no_to_the_commands_keeps_an_edited_plan(self):
+        mine = f"r {self.app('Old.app')}\n"
+        self.assertEqual(self.run_tidy(edits=[mine], answer="n\n")[0], 1)
+        self.assertEqual(self.saved(), [mine])
 
     def test_an_empty_plan_and_a_plan_of_keep_lines(self):
         self.assertEqual(self.run_tidy("# nothing\n\n")[0], 1)

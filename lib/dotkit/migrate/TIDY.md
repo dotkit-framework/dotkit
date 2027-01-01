@@ -29,10 +29,14 @@ dotkit tidy [-n] [--plan FILE]
    them (section 3).
 2. **Plan.** One line per app, with a verb and a comment that says what the
    verb does there (section 4). Tidy opens the plan in `$EDITOR`, as
-   `git rebase -i` does. You change verbs, save, and close the editor. An empty file or a plan without changes stops
-   the run, and nothing changes.
+   `git rebase -i` does. You change verbs, save, and close the editor. An
+   empty file or a plan of `keep` lines stops the run, and nothing changes.
 3. **Check.** Tidy parses the edited plan and checks each line against the
-   scan (section 5). A bad line stops the run with the line number.
+   scan (section 5). When a line is bad, tidy shows the errors and opens
+   your plan again, with each error in a `# ERROR:` comment above its line.
+   When you do not want to edit again, or say no in step 4, tidy keeps your
+   plan in a file and prints the `dotkit tidy --plan` command for it. With
+   `--plan`, a bad line stops the run.
 4. **Confirm.** Tidy prints the commands that it will run, one per line of
    the plan, and asks once.
 5. **Apply.** Tidy runs the commands one app at a time, then adds the apps

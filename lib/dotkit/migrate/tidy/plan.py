@@ -372,6 +372,28 @@ def parse(text: str, t: TidyFacts) -> Tuple[List[Line], List[str]]:
     return lines, errors
 
 
+ERROR = "# ERROR: "
+_AT_LINE = re.compile(r"line (\d+): (.*)", re.S)
+
+
+def mark(text: str, errors: List[str]) -> str:
+    """The edited plan for the next round of the editor, with each error in a comment above its line."""
+    at: Dict[int, List[str]] = {}
+    for e in errors:
+        m = _AT_LINE.match(e)
+        if m:
+            at.setdefault(int(m[1]), []).append(ERROR + " ".join(m[2].split()))
+    out = []
+    for n, raw in enumerate(text.splitlines(), 1):
+        out += at.get(n, []) + [raw]
+    return "\n".join(out) + "\n"
+
+
+def unmark(text: str) -> str:
+    """The plan without the comments of mark, so that the next round has only its own errors."""
+    return "".join(s for s in text.splitlines(keepends=True) if not s.startswith(ERROR))
+
+
 def owned(where: str, name: str, owner: str) -> str:
     return f"{where}: {name} is owned by {owner or 'another user'}, so tidy cannot move it to the Trash."
 
