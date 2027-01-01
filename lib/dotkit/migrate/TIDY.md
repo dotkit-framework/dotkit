@@ -27,14 +27,14 @@ dotkit tidy [-n] [--plan FILE]
 
 1. **Scan** (read-only). The apps, their sources, and the casks that match
    them (section 3).
-2. **Plan.** One line per app, with a verb and a reason (section 4). Tidy
-   opens the plan in `$EDITOR`, as `git rebase -i` does. You change verbs,
-   save, and close the editor. An empty file or a plan without changes stops
+2. **Plan.** One line per app, with a verb and a comment that says what the
+   verb does there (section 4). Tidy opens the plan in `$EDITOR`, as
+   `git rebase -i` does. You change verbs, save, and close the editor. An empty file or a plan without changes stops
    the run, and nothing changes.
 3. **Check.** Tidy parses the edited plan and checks each line against the
    scan (section 5). A bad line stops the run with the line number.
-4. **Confirm.** Tidy prints the commands that it will run, grouped by verb,
-   and asks once.
+4. **Confirm.** Tidy prints the commands that it will run, one per line of
+   the plan, and asks once.
 5. **Apply.** Tidy runs the commands one app at a time, then adds the apps
    that it installed to the lists (section 6).
 
@@ -176,24 +176,25 @@ every app with a cask: Telegram is `telegram` (bundle ID
 
 ```
 # dotkit tidy: 14 apps. Change a verb, save, and close the editor.
-# An empty file stops tidy, and nothing changes.
+# An empty file stops tidy, and nothing changes. A line that you delete is keep.
 #
-# adopt    the cask takes over the app in place. Nothing is downloaded again
-#          when the cask auto-updates.
-# replace  quit the app, install the cask over it. The app data stays.
-# add      the app is from a cask or the App Store already: add it to the list.
-# keep     change nothing.
-# trash    move the app to the Trash.
+# a, add     add the app to the lists. When no cask has it yet, brew installs the cask: in place
+#            (--adopt) when the versions are the same or the cask auto-updates, else over the app (--force).
+# r, remove  remove it: with its package manager (brew, npm, pipx, uv, cargo, pkgutil), else to the Trash.
+# k, keep    change nothing.
+#
+# The comment of a line says what its verb does there. Before tidy changes the Mac, it shows the commands and
+# asks. App data in ~/Library stays. add takes a cask, and you can change it: add cask:<token> <path>.
 
-adopt    cask:brave-browser   /Applications/Brave Browser.app   # by hand; the cask auto-updates
-adopt    cask:whatsapp        /Applications/WhatsApp.app        # by hand; the cask auto-updates
-replace  cask:joplin          /Applications/Joplin.app          # by hand; 3.6.14, the cask has 3.7.21
-replace  cask:anydesk         /Applications/AnyDesk.app         # by hand; 9.6.3, the cask has 9.8.1
-add      mas:409201541        /Applications/Pages.app           # from the App Store, not in nix/mas.txt
-keep     /Applications/Tailscale.app                            # owned by root; or: replace cask:tailscale-app (a pkg, asks for your password)
-keep     /Applications/Pixelmator Pro.app                       # from the App Store; no cask
-keep     /Applications/Xcode-26.6.0.app                         # Apple
-keep     /Applications/Home VPN.app                             # by hand; no cask
+add      cask:brave-browser   /Applications/Brave Browser.app   # by hand; the cask auto-updates, so brew adopts the app in place
+add      cask:whatsapp        /Applications/WhatsApp.app        # by hand; the cask auto-updates, so brew adopts the app in place
+add      cask:joplin          /Applications/Joplin.app          # by hand; add installs 3.7.21 of the cask over 3.6.14
+add      cask:anydesk         /Applications/AnyDesk.app         # by hand; add installs 9.8.1 of the cask over 9.6.3
+add      mas:409201541        /Applications/Pages.app           # from the App Store, not in nix/mas.txt; add changes only the list
+keep                          /Applications/Tailscale.app       # by hand; owned by root, so tidy does not change it; or: add cask:tailscale-app
+keep                          /Applications/Pixelmator Pro.app  # from the App Store; no cask
+keep                          /Applications/Xcode-26.6.0.app    # from Apple
+keep                          /Applications/Home VPN.app        # by hand; no cask
 ```
 
 The lines above are from the Mac where this design was written.
@@ -202,11 +203,18 @@ The rules of a line:
 
 - The verb, then the thing, then the path. ` #` and the text after it are a
   comment. Blank lines and lines that start with `#` are ignored.
-- The thing is `cask:<token>` or `mas:<id>`. `keep` and `trash` take only
-  the path; tidy ignores a thing on such a line, so you can change a verb
-  without deleting the cask.
-- You may change the verb, and the token of `adopt` and `replace`. You may
-  delete a line: that is `keep`.
+- The verb is `add`, `remove`, or `keep`, or its first letter (`a`, `r`,
+  `k`), in either case. These are the verbs of `dotkit add` and
+  `dotkit remove`: the verb says what you want, and tidy selects how from
+  the facts of the scan (section 6). So the comment of each line says what
+  its verb does there, with the versions when brew installs over the app.
+- The thing is `cask:<token>` or `mas:<id>`. `keep` and `remove` of an app
+  take only the path; tidy ignores a thing on such a line, so you can change
+  a verb without deleting the cask. `add` without a thing takes the thing of
+  the scan: the cask that has the app, its App Store ID, or the cask that
+  section 3.4 matches.
+- You may change the verb, and the token of `add`. You may delete a line:
+  that is `keep`.
 - The path identifies the app. Paths have spaces, so the path is the rest of
   the line before the comment. A path never contains ` #`; an app whose path
   does, is not in the plan, and the header names it.
@@ -215,40 +223,49 @@ Apps that the lists already have are not lines. The header counts them.
 
 ### 4.2 Default verbs
 
-The first row that matches gives the verb. `trash` is never a default.
+The first row that matches gives the verb. `remove` is never a default for
+an app. "How" is the way of section 6 that the verb takes.
 
-| The app | Default | Comment |
-|---|---|---|
-| source `cask` or `mas`, in the lists | not a line | |
-| source `cask`, not in `nix/casks.txt` | `add cask:<token>` | |
-| source `mas`, Spotlight has no ID | `keep` | |
-| source `mas`, without `mas` | `keep` | run `dotkit add brew:mas` first |
-| source `mas`, not in `nix/mas.txt` | `add mas:<id>` | when a cask exists, it says that the App Store data and license do not carry over (4.3) |
-| source `setapp`, `toolbox`, or `system` | `keep` | |
-| not yours | `keep` | owned by `<user>`; `or: replace cask:<token>` when a cask matches |
-| a cask of another edition | `keep` | the data does not follow (4.3) |
-| several candidates | `keep` | the candidates |
-| no cask | `keep` | no cask |
-| a matching cask with `auto_updates` | `adopt` | |
-| a matching app cask, the same version | `adopt` | |
-| a matching app cask, the app is older | `replace` | both versions |
-| a matching app cask, the app is newer | `keep` | `replace` would downgrade it |
-| a matching pkg cask | `replace` | the installer can ask for your password |
+| The app | Default | How | Comment |
+|---|---|---|---|
+| source `cask` or `mas`, in the lists | not a line | | |
+| source `cask`, not in `nix/casks.txt` | `add cask:<token>` | only the list | |
+| source `mas`, Spotlight has no ID | `keep` | | |
+| source `mas`, without `mas` | `keep` | | run `dotkit add brew:mas` first |
+| source `mas`, not in `nix/mas.txt` | `add mas:<id>` | only the list | when a cask exists, it says that the App Store data and license do not carry over (4.3) |
+| source `setapp`, `toolbox`, or `system` | `keep` | | |
+| not yours | `keep` | | owned by `<user>`; `or: add cask:<token>` when a cask matches |
+| a cask of another edition | `keep` | | the data does not follow (4.3) |
+| several candidates | `keep` | | the candidates |
+| no cask | `keep` | | no cask |
+| a matching pkg cask, the app is newer | `keep` | | `add` would install an older version |
+| a matching pkg cask | `add cask:<token>` | `--force` | the installer can ask for your password; both versions |
+| a matching cask with `auto_updates` | `add cask:<token>` | `--adopt` | |
+| a matching app cask, the same version | `add cask:<token>` | `--adopt` | |
+| a matching app cask, the app is older | `add cask:<token>` | `--force` | both versions |
+| a matching app cask, the app is newer | `keep` | | `add` would install an older version |
+| a matching app cask, versions that tidy cannot compare | `keep` | | `add` tries `--adopt` |
+
+When `--force` would install an older version over the app, the comment and
+the confirmation start the versions with `DOWNGRADE:`. No default line does
+this.
 
 A match that is not confirmed (section 3.4) and whose cask names other
 bundle IDs gets a note: the cask copy may have another bundle ID, and then
-it does not find the app data. `adopt` keeps the app, so it stays. `replace`
-becomes `keep`, with `or: replace cask:<token>`. Raspberry Pi Imager is such
+it does not find the app data. `--adopt` keeps the app, so such a line
+stays `add`. An `add` that would use `--force` becomes `keep`, with
+`or: add cask:<token>`. Raspberry Pi Imager is such
 a case: the app is `org.raspberrypi.imagingutility`, and the cask names
 `com.raspberrypi.imagingutility`.
 
 The version comparison uses the numbers in `CFBundleShortVersionString` of
 the app and in the first comma-separated part of the cask `version`, without
 zeros at the end: `7.2.2 (88465)` equals `7.2.2.88465`. When one of them has
-no numbers, the default is `keep`. Homebrew's own check (`brew install --adopt`, in
+no numbers, the default is `keep`, and an `add` uses `--adopt`, which stops
+when the versions differ. Homebrew's own check (`brew install --adopt`, in
 `cask/artifact/moved.rb`) compares both `CFBundleShortVersionString` and
 `CFBundleVersion` of the downloaded app, which tidy cannot see before the
-download. So a default `adopt` can still fail. Section 6 says what happens
+download. So an `--adopt` can still fail. Section 6 says what happens
 then.
 
 ### 4.3 Cases that tidy flags and never changes by default
@@ -256,35 +273,40 @@ then.
 - **App Store to a cask.** The App Store app has its data in
   `~/Library/Containers/<bundle id>`, and the cask copy is often another
   build with another container. A license from the App Store does not carry
-  over. The comment says so; `replace` on such a line is allowed.
+  over. The comment says so; `add cask:<token>` on such a line is allowed.
 - **Another edition.** A cask with another bundle ID, such as 1Password 8
   for 1Password 7, starts with empty data. The comment names both IDs.
 - **A pkg with system parts.** When `pkgutil --files` of the app's package
   has launch daemons, kernel extensions, or system extensions, the comment
-  says that only the vendor's uninstaller removes them. `trash` on such a
-  line moves only the app.
+  says that only the vendor's uninstaller removes them. `remove` on the line
+  of the app moves only the app.
 - **Not yours, Setapp, JetBrains Toolbox.** Another tool manages these.
-- **A running app.** `replace` quits it first (section 6). `adopt` does not
-  need that.
+- **A running app.** `--force`, `brew uninstall --cask`, and the Trash quit
+  it first (section 6). `--adopt` does not need that.
 
 ## 5. Checking the edited plan
 
 Before it asks, tidy checks each line:
 
-- The verb is one of the five, and the thing fits the verb: `add` takes the
-  cask that has the app, or the App Store ID of the app.
+- The verb is `add`, `remove`, or `keep`, or its letter. A verb of an older
+  tidy (`adopt`, `replace`, `trash`, `uninstall`) is an error that names the
+  verb that replaces it. Tidy keeps no aliases.
+- `add` takes the cask that has the app, the App Store ID of the app, or
+  another cask. Without a thing, it takes the thing of the scan; an app
+  without one is an error that names the candidates.
 - The path is an app of the scan, and no other line has it. A path that the
-  scan did not find is an error, so a typo cannot trash another app.
-- The token of `adopt` and `replace` is a cask in `cask_names.txt`. A token
-  that the scan did not propose gets a note ("you chose the cask `<token>`;
-  the scan proposed `<other>`"), not an error. Tidy runs `brew info` for it
-  before the check.
-- `adopt` with a pkg cask is an error: a pkg cask has nothing to adopt. Use
-  `replace`.
-- `adopt` or `replace` of an App Store app gets a note: the cask copy does
-  not get the App Store data and license.
-- `trash` of an app from a cask is an error: `dotkit remove cask:<token>`
-  uninstalls it. `trash` of an app that is not yours is an error too.
+  scan did not find is an error, so a typo cannot remove another app.
+- The token of `add` is a cask in `cask_names.txt`. A token that the scan
+  did not propose gets a note ("you chose the cask `<token>`; the scan
+  proposed `<other>`"), not an error. Tidy runs `brew info` for it before
+  the check.
+- `add cask:<token>` of an App Store app gets a note: the cask copy does not
+  get the App Store data and license.
+- `remove` of an app from a cask that the lists have is an error:
+  `dotkit remove cask:<token>` uninstalls it, and else the next apply
+  installs it again. The same holds for an App Store app in `nix/mas.txt`.
+  `remove` of an app that is not yours and that no cask has is an error:
+  tidy cannot move it without sudo.
 - Just before it runs a line, tidy reads the `Info.plist` of the app again.
   When the bundle ID or the version changed since the scan, tidy skips the
   line and reports it.
@@ -292,24 +314,27 @@ Before it asks, tidy checks each line:
 ## 6. Apply
 
 Tidy runs each line on its own. A line that fails does not stop the others.
+The verb and the facts of the scan select how:
 
-| Verb | Commands |
-|---|---|
-| `adopt` | `brew install --cask --adopt <token>` |
-| `replace` | quit the app if it runs (`osascript -e 'quit app id "<bundle id>"'`, then wait up to 30 s), then `brew install --cask --force <token>` |
-| `add` | nothing on the Mac |
-| `trash` | quit the app if it runs, then `/usr/bin/trash <path>`, which keeps "Put Back" in the Finder; on a macOS without `/usr/bin/trash`, the Finder moves it |
-| `keep` | nothing |
+| Verb | The line | How |
+|---|---|---|
+| `add` | an app from a cask or the App Store | nothing on the Mac: only the list changes |
+| `add` | the cask has `auto_updates`, or the versions are the same, or tidy cannot compare them | `brew install --cask --adopt <token>` |
+| `add` | another version, or a pkg cask | quit the app if it runs (`osascript -e 'quit app id "<bundle id>"'`, then wait up to 30 s), then `brew install --cask --force <token>` |
+| `remove` | an app from a cask that the lists do not have | quit the app if it runs, then `brew uninstall --cask <token>`, without `--zap`, so the app data stays |
+| `remove` | another app | quit the app if it runs, then `/usr/bin/trash <path>`, which keeps "Put Back" in the Finder; on a macOS without `/usr/bin/trash`, the Finder moves it |
+| `keep` | | nothing |
 
 Tidy runs `brew` itself, before it changes the lists. So a version mismatch
-on `adopt` fails here, with brew's message, and not in the middle of
-`dotkit apply`. The failed line is reported with its next step: "the app
-differs from the cask. To use the cask, set the line to `replace`." Tidy
-never falls back to `--force` by itself.
+on `--adopt` fails here, with brew's message, and not in the middle of
+`dotkit apply`. Tidy never falls back to `--force` by itself. On a terminal
+and without `-y`, it asks, with both versions, whether to install the cask
+over the app; the default is no. Otherwise, or after a no, it reports the
+line with the commands to run: `brew install --cask --force <token>`, then
+`dotkit add cask:<token>`.
 
-After the commands, tidy adds a cask for each `adopt`, `replace`, and
-`add cask:` line that worked to `nix/casks.txt`, and each `add mas:` line
-to `nix/mas.txt`. It writes them as `dotkit migrate` does: through `Docs`
+After the commands, tidy adds the cask of each `add cask:` line that worked
+to `nix/casks.txt`, and each `add mas:` line to `nix/mas.txt`. It writes them as `dotkit migrate` does: through `Docs`
 in adopt mode, `ListDoc`, and `writer.apply_edits`, with the comment
 `# Added by dotkit tidy on <host>.`. It writes the lists also after a
 `Ctrl-C`, for the lines that worked until then.
@@ -339,7 +364,7 @@ lib/dotkit/migrate/tidy/
   __init__.py
   apps.py      the scan: apps, sources, the cask index, matching. Read-only, through ctx.runner.
   plan.py      pure: facts -> plan lines and text; parse and check an edited plan
-  actions.py   the only module that changes the Mac: brew install, quit, trash
+  actions.py   the only module that changes the Mac: brew install and uninstall, quit, trash
   cli.py       the tidy mode: editor, confirmation, apply, the list edits
 ```
 
@@ -349,8 +374,8 @@ Rules:
   `subprocess`, commands only through `ctx.runner`. The AST no-write test
   covers them too (`test_registry.py`).
 - `actions.py` gets an `Actions` object (`brew_install`, `quit_app`,
-  `trash`), and tests pass a fake that records the calls. Only `cli.py`
-  creates the real one.
+  `trash`, `uninstall`, `pkg_uninstall`), and tests pass a fake that
+  records the calls. Only `cli.py` creates the real one.
 - `cli.py` writes the plan to a temp file (mode 0600) for the editor and
   removes it at the end. The list edits go through `writer.apply_edits`.
 - `Docs` has a `by` argument for the comment of the lists in adopt mode:
@@ -372,16 +397,16 @@ such tools are redundant, and tidy proposes to remove them.
 
 What tidy scans (`tidy/clis.py`, read-only, with the rules of section 7):
 
-| Kind | Where | The thing | Its path in the plan | Uninstall |
+| Kind | Where | The thing | Its path in the plan | `remove` |
 |---|---|---|---|---|
 | `brew` | `brew leaves --installed-on-request` | `brew:<formula>` | `<prefix>/Cellar/<formula>` | `brew uninstall <formula>` |
 | `npm` | the global `node_modules` of each node that the scan of `node_tools` finds (Homebrew, nvm, fnm, asdf, `~/.npm-global`, ...) | `npm:<package>` | the package directory | `<prefix>/bin/npm uninstall -g <package>`, with `<prefix>/bin` first in PATH, so that the npm of that node runs |
 | `pipx` | `$PIPX_HOME/venvs` | `pipx:<package>` | the venv | `pipx uninstall <package>` |
 | `uv` | `$UV_TOOL_DIR` | `uv:<package>` | the tool directory | `uv tool uninstall <package>` |
 | `cargo` | `$CARGO_HOME/.crates2.json` | `cargo:<crate>` | its first command in `$CARGO_HOME/bin` | `cargo uninstall <crate>` |
-| `go` | `$GOBIN`, or `$GOPATH/bin` | `go:<name>` | the file | none: `trash` |
-| `file` | `~/.local/bin`, `~/bin`, `/usr/local/bin`, `$CARGO_HOME/bin` | none | the file or the link | none: `trash` |
-| `manager` | the version managers of `catalog.VERSION_MANAGERS` and the zsh frameworks of `catalog.FRAMEWORKS` | none | their directory | none: `trash` |
+| `go` | `$GOBIN`, or `$GOPATH/bin` | `go:<name>` | the file | move it to the Trash |
+| `file` | `~/.local/bin`, `~/bin`, `/usr/local/bin`, `$CARGO_HOME/bin` | none | the file or the link | move it to the Trash |
+| `manager` | the version managers of `catalog.VERSION_MANAGERS` and the zsh frameworks of `catalog.FRAMEWORKS` | none | their directory | move it to the Trash |
 
 A `file` is an executable that no other row has. The scan skips links into
 the Nix store, into an app (`/usr/local/bin/docker` of OrbStack), into a
@@ -394,14 +419,14 @@ The default verbs:
 | The tool | Default | Comment |
 |---|---|---|
 | `brew`, and the lists or the base have it from Homebrew | not a line | |
-| `brew`, and dotkit has it from Nix or mise (`Declared.brew`) | `uninstall` | what dotkit has |
-| `npm`, `pipx`, `uv`, `cargo`, `go`, and dotkit has its mise key or its command (`Declared.mise_key`, `Declared.tool`) | `uninstall` (`trash` for `go`) | what dotkit has |
+| `brew`, and dotkit has it from Nix or mise (`Declared.brew`) | `remove` | what dotkit has |
+| `npm`, `pipx`, `uv`, `cargo`, `go`, and dotkit has its mise key or its command (`Declared.mise_key`, `Declared.tool`) | `remove` | what dotkit has |
 | one of these, and dotkit does not have it | not a line | `dotkit migrate` adds it |
 | `npm` without an npm next to it | `keep` | no npm to uninstall it |
-| `file`, and dotkit has the command | `trash` | what dotkit has |
+| `file`, and dotkit has the command | `remove` | what dotkit has |
 | `file`, and dotkit does not have it | `keep` | the link target, or "a file from an installer" |
 | `file` or `go` that you cannot move without sudo | `keep` | the owner |
-| `manager` | `keep` | dotkit does not load it; check that nothing points into it before `trash` |
+| `manager` | `keep` | dotkit does not load it; check that nothing points into it before `remove` |
 
 A `pipx` or `uv` package has the mise key `pipx:<package>`, as in
 `dotkit migrate`.
@@ -409,26 +434,28 @@ A `pipx` or `uv` package has the mise key `pipx:<package>`, as in
 The plan line:
 
 ```
-# Command-line tools: old copies of tools that dotkit has, and files that no package manager knows.
-uninstall  brew:jq          /opt/homebrew/Cellar/jq                               # dotkit has jq (from Nix)
-uninstall  npm:typescript   ~/.nvm/versions/node/v20.11.0/lib/node_modules/typescript  # nvm v20.11.0; dotkit has npm:typescript
-trash                       ~/.local/bin/ruff                                     # a file; dotkit has pipx:ruff (from mise)
-keep                        /usr/local/bin/tailscale                              # a file from an installer; owned by root
-keep                        ~/.nvm                                                # nvm; dotkit does not load it. Before trash, check that nothing points into it: LaunchAgents, IDE interpreter settings, git hooks
+# Command-line tools: old copies of tools that dotkit has, and files that no package manager knows. dotkit migrate
+# adds the tools that the lists do not have. remove uninstalls a package with its package manager, and
+# moves a file or a directory to the Trash.
+remove   brew:jq          /opt/homebrew/Cellar/jq                               # dotkit has jq (from Nix)
+remove   npm:typescript   ~/.nvm/versions/node/v20.11.0/lib/node_modules/typescript  # nvm v20.11.0; dotkit has npm:typescript
+remove                    ~/.local/bin/ruff                                     # a file; dotkit has pipx:ruff (from mise)
+keep                      /usr/local/bin/tailscale                              # a file from an installer; owned by root
+keep                      ~/.nvm                                                # nvm; dotkit does not load it. Before remove, check that nothing points into it: LaunchAgents, IDE interpreter settings, git hooks
 ```
 
 The check adds to section 5:
 
-- `uninstall` takes the thing of the scan for that path, and the scan must
-  have an uninstall command for it.
-- `trash` is for `file`, `go`, and `manager` lines. A package gets
-  `uninstall`, so that its package manager forgets it too.
-- `adopt`, `replace`, and `add` are for apps only, and `uninstall` is for
-  tools only.
+- `remove` of a package needs an uninstall command of the scan, so that its
+  package manager forgets the package too. `remove` of a `file`, `go`, or
+  `manager` line moves it to the Trash, and needs no sudo.
+- A thing on a `remove` line is optional. When it is there, it must be the
+  thing of the scan for that path.
+- `add` is for apps only.
 
-The apply adds to section 6: `uninstall` runs the command of the table, with
-its output on the terminal. `trash` moves the file or the directory to the
-Trash. Before a line runs, tidy checks that its path still exists. A tool
+The apply adds to section 6: `remove` of a package runs the command of the
+table, with its output on the terminal. `remove` of another tool moves the
+file or the directory to the Trash. Before a line runs, tidy checks that its path still exists. A tool
 line writes nothing to the lists.
 
 ### 8.2 Installer packages
@@ -474,10 +501,10 @@ The default verbs:
 |---|---|---|
 | an app of it has an App Store receipt | not a line | the App Store app has its own line |
 | an installed cask names it in `uninstall` `pkgutil` | not a line | `brew uninstall --cask` uses it |
-| it has system parts | `keep` | the first system part; `uninstall` is an error |
-| no unit exists | `uninstall` | uninstall only forgets the package |
-| no present unit, but shared or protected ones | `keep` | uninstall only forgets the package; what stays |
-| present units | `keep` | how many units uninstall moves; what stays |
+| it has system parts | `keep` | the first system part; `remove` is an error |
+| no unit exists | `remove` | remove only forgets the package |
+| no present unit, but shared or protected ones | `keep` | remove only forgets the package; what stays |
+| present units | `keep` | how many units remove moves; what stays |
 
 A receipt whose files are all gone is harmless, but it is noise in
 `pkgutil --pkgs`; forgetting it changes no file. Google's updater and the
@@ -489,11 +516,11 @@ The plan line has the thing `pkg:<id>` and the path of the first present app,
 else the first present unit, else the first unit:
 
 ```
-# Installer packages (.pkg): uninstall pkg:<id> moves their files to the Trash and makes macOS forget the
+# Installer packages (.pkg): remove pkg:<id> moves their files to the Trash and makes macOS forget the
 # package. It asks for your password. The App Store and Homebrew casks have their own packages.
-uninstall  pkg:com.google.Keystone       /Library/Application Support/Google/GoogleUpdater/PkgStaging/GoogleUpdater.app  # version 0; no files of it are left, so uninstall only forgets the package
-keep       pkg:com.jabra.directonline    /Applications/Jabra Direct.app      # version 8.3.26701; uninstall moves 1 item to the Trash
-keep       pkg:com.tailscale.ipn.macsys  /Applications/Tailscale.app         # version 1.104.2; system parts (io.tailscale.ipn.macsys.tssentineld.plist) that only the vendor's uninstaller removes
+remove   pkg:com.google.Keystone       /Library/Application Support/Google/GoogleUpdater/PkgStaging/GoogleUpdater.app  # version 0; no files of it are left, so remove only forgets the package
+keep     pkg:com.jabra.directonline    /Applications/Jabra Direct.app      # version 8.3.26701; remove moves 1 item to the Trash
+keep     pkg:com.tailscale.ipn.macsys  /Applications/Tailscale.app         # version 1.104.2; system parts (io.tailscale.ipn.macsys.tssentineld.plist) that only the vendor's uninstaller removes
 ```
 
 A package line is keyed by its thing, not by its path, because its path is
@@ -501,12 +528,12 @@ often the path of an app line. The check adds to section 5:
 
 - The package is a receipt of the scan, not one of the App Store or of an
   installed cask, and the path is the path of the scan.
-- The verb is `uninstall` or `keep`. `uninstall` of a package with system
+- The verb is `remove` or `keep`. `remove` of a package with system
   parts is an error.
-- When `uninstall pkg:` moves a unit, no other line may have `adopt`,
-  `replace`, `trash`, or `uninstall` for it.
+- When `remove pkg:` moves a unit, no other line may have `add` or
+  `remove` for it.
 
-The apply adds to section 6. For an `uninstall pkg:` line, tidy quits each
+The apply adds to section 6. For a `remove pkg:` line, tidy quits each
 app of the present units that runs, then, with `sudo`:
 
 1. moves each present unit that still exists to
@@ -533,10 +560,13 @@ directory says where they were.
   the scan skips, an app that is not yours or runs, and a Mac without the
   bulk file or without Homebrew.
 - `tests/tidy/test_plan.py`: the default verbs of section 4.2, the plan text
-  and its parse, the errors and notes of section 5, and the version
-  comparison.
+  and its parse, the letters and the old verbs, how `add` and `remove`
+  select their way (section 6), the errors and notes of section 5, the
+  commands with both versions and `DOWNGRADE:`, and the version comparison.
 - `tests/tidy/test_cli.py`: a fake `Actions`: the order of the commands and
-  the list edits, `-n` and `-y`, a no to the question, a failed `adopt`, an
+  the list edits, `-n` and `-y`, a no to the question, a failed `--adopt`
+  with a yes, a no, no terminal, and `-y`, `remove` of an app from a cask
+  and of an App Store app, `remove` of an app whose cask the lists have, an
   app that does not quit, `Ctrl-C` after one line, an `Info.plist` that
   changes before the apply, a plan with errors, an empty plan, the cleanup
   hint, and the editor.
@@ -550,24 +580,24 @@ directory says where they were.
   as their volume: units, system parts, shared and protected units, a
   stale receipt, the App Store, and an installed cask; the default verbs;
   the check, also a line that changes a file of a package that
-  `uninstall pkg:` moves; the commands; and the apply with a fake
+  `remove pkg:` moves; the commands; and the apply with a fake
   `Actions`.
 - **e2e** (`tests/e2e/tidy.sh`, after the migration checks of the CI e2e
   job): it installs a small cask, copies its app aside, uninstalls the
   cask, and puts the copy back, so the app has the version of the cask and
-  Homebrew does not know it. Then `dotkit tidy -n` must propose `adopt`, and
-  `dotkit tidy -y --plan` adopts Rectangle. A second app, Maccy, gets
+  Homebrew does not know it. Then `dotkit tidy -n` must propose `add` with
+  `--adopt`, and `dotkit tidy -y --plan` adopts Rectangle. A second app, Maccy, gets
   adopted by `dotkit add cask:maccy`, through brew bundle, which passes
   `--adopt`. Both times the bundle must be the same directory (its inode),
   a setting in the preferences of the app must stay, and `nix/casks.txt`
   must have the token. Then the command-line tools: the CI job installs pycowsay with pipx
   before setup, and the wizard moves it to mise. `dotkit tidy -n` must
-  propose `uninstall pipx:pycowsay`, and `trash` for a copy of `jq` in
-  `~/.local/bin`. After the plan runs, pipx does not have pycowsay, the
+  propose `remove pipx:pycowsay` with `pipx uninstall`, and `remove` with
+  the Trash for a copy of `jq` in `~/.local/bin`. After the plan runs, pipx does not have pycowsay, the
   Trash has `jq`, and the `pycowsay` of mise runs. Then the installer packages: it builds
   two packages with `pkgbuild` and installs them with `installer`, and
   deletes the file of the second one. `dotkit tidy -n` must propose `keep`
-  for the first and `uninstall` for the second. After `uninstall` of both,
+  for the first and `remove` for the second. After `remove` of both,
   `pkgutil` knows neither, the file of the first is in its directory in the
   Trash, and owned by you.
 
@@ -582,3 +612,10 @@ directory says where they were.
 4. **The plan opens in an editor**, not in the curses UI of the wizard.
 5. **Tidy runs `brew install --cask --adopt` itself**, before it changes the
    lists, so that a failure happens outside the activation.
+6. **Three verbs, not six.** `adopt`, `replace`, and `add` said the same
+   thing to a user: put the app in the lists. `trash` and `uninstall` said:
+   remove it. A user had to know the mechanism to choose, and the wrong one
+   stopped the run. Now the verbs are those of `dotkit add` and
+   `dotkit remove`, and the scan selects the mechanism. The comment and the
+   confirmation say what happens, because the verb does not. The old verbs
+   are errors, not aliases, so a plan has one form.

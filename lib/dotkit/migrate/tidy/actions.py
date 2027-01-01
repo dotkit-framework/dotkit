@@ -29,8 +29,9 @@ class Actions:
         return proc.run([self.brew, "install", "--cask", f"--{how}", token], env=BREW_ENV).ok
 
     def uninstall(self, argv: List[str], path_first: str = "") -> bool:
-        """Run the uninstall command of a tool's package manager, with its output on the terminal. path_first goes
-        first in PATH, so that the npm of an nvm node runs with that node. True when it exits with 0."""
+        """Run the uninstall command of a tool's package manager, or brew uninstall --cask, with its output on the
+        terminal. path_first goes first in PATH, so that the npm of an nvm node runs with that node. True when it
+        exits with 0."""
         env = {}
         if path_first:
             env["PATH"] = path_first + os.pathsep + os.environ.get("PATH", "")

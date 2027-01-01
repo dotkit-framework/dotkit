@@ -114,18 +114,18 @@ class DefaultTests(unittest.TestCase):
     def test_default_verbs(self):
         got, root = self.got, str(self.m.h.root)
         self.assertEqual(got["pkg:com.google.Keystone"],
-                         ("uninstall", f"{root}/Library/Google/GoogleUpdater.app",
-                          "version 0; no files of it are left, so uninstall only forgets the package"))
+                         ("remove", f"{root}/Library/Google/GoogleUpdater.app",
+                          "version 0; no files of it are left, so remove only forgets the package"))
         self.assertEqual(got["pkg:com.jabra.directonline"],
                          ("keep", f"{root}/Applications/Jabra Direct.app",
-                          "version 8.3; uninstall moves 2 items to the Trash"))
+                          "version 8.3; remove moves 2 items to the Trash"))
         self.assertEqual(got["pkg:com.tailscale.ipn.macsys"][0], "keep")
         self.assertIn("system parts (x.plist) that only the vendor's uninstaller removes",
                       got["pkg:com.tailscale.ipn.macsys"][2])
-        self.assertEqual(got["pkg:com.vendor.one"][::2], ("keep", "version 1.0; uninstall only forgets the package; 1 "
+        self.assertEqual(got["pkg:com.vendor.one"][::2], ("keep", "version 1.0; remove only forgets the package; 1 "
                                                                   "that another package has too stay"))
         self.assertEqual(got["pkg:com.vendor.two"][::2],
-                         ("keep", "version 1.0; uninstall only forgets the package; 1 that another package has too "
+                         ("keep", "version 1.0; remove only forgets the package; 1 that another package has too "
                                   "and 1 in a system directory stay"))
         self.assertNotIn("pkg:com.pixelmatorteam.pixelmator.x", got)
         self.assertNotIn("pkg:org.pqrs.Karabiner-Elements", got)
@@ -137,7 +137,7 @@ class DefaultTests(unittest.TestCase):
         self.assertLess(text.index("Jabra Direct.app  "), text.index("# Installer packages"))
         parsed, errors = plan.parse(text, self.t)
         self.assertEqual(errors, [])
-        self.assertEqual(plan.check(parsed, self.t), ([], []))
+        self.assertEqual(plan.check(parsed, self.t, declared_of(self.m.context(), self.m.repo, {})), ([], []))
 
 
 class CheckTests(unittest.TestCase):
@@ -147,17 +147,17 @@ class CheckTests(unittest.TestCase):
 
     def errors(self, text):
         parsed, errors = plan.parse(text, self.t)
-        return errors + plan.check(parsed, self.t)[0]
+        return errors + plan.check(parsed, self.t, declared_of(self.m.context(), self.m.repo, {}))[0]
 
     def test_errors(self):
         apps, root = self.m.h.apps, self.m.h.root
         self.assertEqual(self.errors("\n".join([
-            f"uninstall pkg:com.tailscale.ipn.macsys {apps}/Tailscale.app",
-            f"uninstall pkg:com.pixelmatorteam.pixelmator.x {apps}/Pixelmator Pro.app",
-            f"uninstall pkg:org.pqrs.Karabiner-Elements {apps}/Karabiner-Elements.app",
-            f"uninstall pkg:com.nope {apps}/Nope.app",
-            f"uninstall pkg:com.jabra.directonline {root}/Library",
-            f"trash pkg:com.google.Keystone {root}/Library/Google/GoogleUpdater.app",
+            f"remove pkg:com.tailscale.ipn.macsys {apps}/Tailscale.app",
+            f"r pkg:com.pixelmatorteam.pixelmator.x {apps}/Pixelmator Pro.app",
+            f"remove pkg:org.pqrs.Karabiner-Elements {apps}/Karabiner-Elements.app",
+            f"remove pkg:com.nope {apps}/Nope.app",
+            f"remove pkg:com.jabra.directonline {root}/Library",
+            f"add pkg:com.google.Keystone {root}/Library/Google/GoogleUpdater.app",
             f"keep pkg:com.google.Keystone {root}/Library/Google/GoogleUpdater.app",
         ])), [
             "line 1: com.tailscale.ipn.macsys has system parts (x.plist). Use the uninstaller of its vendor.",
@@ -167,23 +167,27 @@ class CheckTests(unittest.TestCase):
             "`dotkit remove cask:karabiner-elements` uninstalls it.",
             "line 4: there is no package com.nope.",
             f"line 5: the path of pkg:com.jabra.directonline is {apps}/Jabra Direct.app.",
-            "line 6: trash is not for packages. Use uninstall or keep.",
+            "line 6: add is not for packages. Use remove or keep.",
             "line 7: pkg:com.google.Keystone has another line already.",
         ])
 
     def test_a_line_that_changes_a_file_of_the_package(self):
         apps = self.m.h.apps
-        self.assertEqual(self.errors(f"uninstall pkg:com.jabra.directonline {apps}/Jabra Direct.app\n"
-                                     f"trash {apps}/Jabra Direct.app\n"),
-                         [f"line 1: uninstall pkg:com.jabra.directonline moves {apps}/Jabra Direct.app, and line 2 "
-                          "has trash for it. Keep one of them."])
-        self.assertEqual(self.errors(f"uninstall pkg:com.jabra.directonline {apps}/Jabra Direct.app\n"
+        self.assertEqual(self.errors(f"remove pkg:com.jabra.directonline {apps}/Jabra Direct.app\n"
+                                     f"remove {apps}/Jabra Direct.app\n"),
+                         [f"line 1: remove pkg:com.jabra.directonline moves {apps}/Jabra Direct.app, and line 2 "
+                          "has remove for it. Keep one of them."])
+        self.assertEqual(self.errors(f"remove pkg:com.jabra.directonline {apps}/Jabra Direct.app\n"
+                                     f"add cask:karabiner-elements {apps}/Jabra Direct.app\n"),
+                         [f"line 1: remove pkg:com.jabra.directonline moves {apps}/Jabra Direct.app, and line 2 "
+                          "has add for it. Keep one of them."])
+        self.assertEqual(self.errors(f"remove pkg:com.jabra.directonline {apps}/Jabra Direct.app\n"
                                      f"keep {apps}/Jabra Direct.app\n"), [])
 
     def test_commands(self):
         root, apps = self.m.h.root, self.m.h.apps
-        lines = [plan.Line("uninstall", f"{apps}/Jabra Direct.app", "pkg:com.jabra.directonline"),
-                 plan.Line("uninstall", f"{root}/Library/Google/GoogleUpdater.app", "pkg:com.google.Keystone")]
+        lines = [plan.Line("remove", f"{apps}/Jabra Direct.app", "pkg:com.jabra.directonline"),
+                 plan.Line("remove", f"{root}/Library/Google/GoogleUpdater.app", "pkg:com.google.Keystone")]
         self.assertEqual(plan.commands(lines, self.t), [
             "sudo: move 2 items of it to the Trash, then pkgutil --forget com.jabra.directonline",
             "sudo: pkgutil --forget com.google.Keystone",
@@ -230,8 +234,8 @@ class ApplyTests(unittest.TestCase):
         apps, root = self.m.h.apps, self.m.h.root
         self.m.procs = [f"{apps}/Jabra Direct.app/Contents/MacOS/Jabra"]
         code, out, err, acts = self.run_tidy(
-            f"uninstall pkg:com.jabra.directonline {apps}/Jabra Direct.app\n"
-            f"uninstall pkg:com.google.Keystone {root}/Library/Google/GoogleUpdater.app\n")
+            f"remove pkg:com.jabra.directonline {apps}/Jabra Direct.app\n"
+            f"r pkg:com.google.Keystone {root}/Library/Google/GoogleUpdater.app\n")
         self.assertEqual(code, 0, err)
         self.assertEqual(acts.calls, ["quit com.jabra.directonline",
                                       "pkg com.jabra.directonline 2 -> com.jabra.directonline 2026-10-27 10.00.00",
@@ -242,7 +246,7 @@ class ApplyTests(unittest.TestCase):
 
     def test_a_failed_package(self):
         apps = self.m.h.apps
-        code, out, _, acts = self.run_tidy(f"uninstall pkg:com.jabra.directonline {apps}/Jabra Direct.app\n",
+        code, out, _, acts = self.run_tidy(f"remove pkg:com.jabra.directonline {apps}/Jabra Direct.app\n",
                                            fail_pkg=["com.jabra.directonline"])
         self.assertEqual(code, 1)
         self.assertIn("could not move x. Run dotkit tidy again, or use the uninstaller of its vendor.", out)
@@ -253,7 +257,7 @@ class ApplyTests(unittest.TestCase):
         """Actions.pkg_uninstall gets the directory in ~/.Trash, with the package ID and the time."""
         apps = self.m.h.apps
         with mock.patch.object(cli, "apply_pkg", return_value=(True, "")) as apply_pkg:
-            self.run_tidy(f"uninstall pkg:com.jabra.directonline {apps}/Jabra Direct.app\n")
+            self.run_tidy(f"remove pkg:com.jabra.directonline {apps}/Jabra Direct.app\n")
         self.assertEqual(tilde(apply_pkg.call_args[0][2], str(self.m.h.home)),
                          "~/.Trash/com.jabra.directonline 2026-10-27 10.00.00")
 
