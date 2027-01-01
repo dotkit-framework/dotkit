@@ -105,7 +105,7 @@ class DefaultTests(unittest.TestCase):
                                                                "app in place"))
         self.assertEqual(got["Same.app"], ("add", "cask:same", "by hand; 2.1, the same as the cask, so brew adopts the "
                                                                "app in place"))
-        self.assertEqual(got["Older.app"], ("add", "cask:older", "by hand; brew installs 3.7.21 of the cask over "
+        self.assertEqual(got["Older.app"], ("add", "cask:older", "by hand; add installs 3.7.21 of the cask over "
                                                                  "3.6.14"))
         self.assertEqual(got["Newer.app"], ("keep", "", "by hand; 2.0, the cask newer has 1.9, so add would install "
                                                         "an older version over it"))
@@ -115,16 +115,19 @@ class DefaultTests(unittest.TestCase):
     def test_a_pkg_cask_and_a_running_app(self):
         m = self.m
         m.app("zoom.us.app", "us.zoom.xos", "6.0")
-        m.cask("zoom", delete=["/Applications/zoom.us.app"], quit=["us.zoom.xos"], pkg=True)
+        m.cask("zoom", delete=["/Applications/zoom.us.app"], quit=["us.zoom.xos"], pkg=True, version="7.0")
+        m.app("Newer.app", "com.example.newer", "2.0")
+        m.cask("newer", delete=["/Applications/Newer.app"], quit=["com.example.newer"], pkg=True, version="1.9")
         m.app("Joplin.app", "net.cozic.joplin-desktop", "3.6.14")
         m.cask("joplin", apps=["Joplin.app"], quit=["net.cozic.joplin-desktop"], version="3.7.21")
         m.procs = [f"{m.h.apps}/Joplin.app/Contents/MacOS/Joplin"]
         got, _, _ = self.lines()
-        # The default of a pkg cask is add, as replace was before; a downgrade says so first.
         self.assertEqual(got["zoom.us.app"], ("add", "cask:zoom", "by hand; brew runs the installer of the cask zoom, "
-                                                                  "which can ask for your password: DOWNGRADE: 1.0 of "
-                                                                  "the cask over 6.0"))
-        self.assertEqual(got["Joplin.app"][2], "by hand; brew installs 3.7.21 of the cask over 3.6.14; it runs, and "
+                                                                  "which can ask for your password: 7.0 of the cask "
+                                                                  "over 6.0"))
+        self.assertEqual(got["Newer.app"], ("keep", "", "by hand; 2.0, the cask newer has 1.9, so add would install an "
+                                                        "older version over it"))
+        self.assertEqual(got["Joplin.app"][2], "by hand; add installs 3.7.21 of the cask over 3.6.14; it runs, and "
                                                "tidy quits it first")
 
     def test_a_cask_that_names_other_bundle_ids(self):

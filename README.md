@@ -126,7 +126,7 @@ with one line per app:
 
 ```
 add   cask:brave-browser  /Applications/Brave Browser.app  # by hand; the cask auto-updates, so brew adopts the app in place
-add   cask:joplin         /Applications/Joplin.app         # by hand; brew installs 3.7.21 of the cask over 3.6.14
+add   cask:joplin         /Applications/Joplin.app         # by hand; add installs 3.7.21 of the cask over 3.6.14
 add   mas:409201541       /Applications/Pages.app          # from the App Store, not in nix/mas.txt; add changes only the list
 keep                      /Applications/Home VPN.app       # by hand; no cask
 ```

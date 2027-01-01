@@ -127,6 +127,9 @@ def _cask_note(app: App, t: TidyFacts) -> Tuple[str, str]:
     if info is None:
         return "keep", f"cask {token}: `brew info` has no data for it"
     if info.pkg:
+        if compare(app.version, info.version) == 1:
+            return "keep", (f"{app.version}, the cask {token} has {info.version.split(',')[0]}, so add would install "
+                            "an older version over it")
         return "add", (f"brew runs the installer of the cask {token}, which can ask for your password: "
                        f"{over(app, token, t)}")
     if info.auto_updates:
@@ -136,7 +139,7 @@ def _cask_note(app: App, t: TidyFacts) -> Tuple[str, str]:
     if order == 0:
         return "add", f"{v}, the same as the cask, so brew adopts the app in place"
     if order is not None and order < 0:
-        return "add", f"brew installs {over(app, token, t)}"
+        return "add", f"add installs {over(app, token, t)}"
     if order is not None:
         return "keep", f"{v}, the cask {token} has {cv}, so add would install an older version over it"
     return "keep", (f"{v}: dotkit cannot compare it with {cv} of the cask {token}; add tries brew's adopt, which "
@@ -294,8 +297,8 @@ def _order(x: Line, t: TidyFacts) -> Tuple[int, int, str]:
 
 
 def defaults(t: TidyFacts, declared: Declared) -> Tuple[List[Line], int]:
-    """The lines with their default verbs: the apps, the tools, then the packages, each in the order of VERBS and HOWS. Also the number of
-    apps that the lists have."""
+    """The lines with their default verbs: the apps, the tools, then the packages, each in the order of VERBS and
+    HOWS. Also the number of apps that the lists have."""
     lines, listed = [], 0
     for app in t.apps:
         line = default_line(app, t, declared)
@@ -446,11 +449,11 @@ def check_remove(x: Line, app: App, t: TidyFacts, declared: Declared) -> Tuple[L
             return [f"{where}: the lists have the cask {app.cask}, so dotkit apply would install it again. Use "
                     f"`dotkit remove cask:{app.cask}`."], []
         return [], []
-    if not app.writable:
-        return [owned(where, app.name, app.owner)], []
     if app.source == "mas" and app.mas_id and declared.mas_id(app.mas_id):
         return [f"{where}: nix/mas.txt has {app.name}, so dotkit apply would install it again. Use "
                 f"`dotkit remove mas:{app.mas_id}`."], []
+    if not app.writable:
+        return [owned(where, app.name, app.owner)], []
     if app.system_parts:
         return [], [f"{where}: remove moves only the app. Its package has system parts that only the vendor's "
                     "uninstaller removes."]

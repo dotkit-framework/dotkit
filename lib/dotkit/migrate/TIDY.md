@@ -188,8 +188,8 @@ every app with a cask: Telegram is `telegram` (bundle ID
 
 add      cask:brave-browser   /Applications/Brave Browser.app   # by hand; the cask auto-updates, so brew adopts the app in place
 add      cask:whatsapp        /Applications/WhatsApp.app        # by hand; the cask auto-updates, so brew adopts the app in place
-add      cask:joplin          /Applications/Joplin.app          # by hand; brew installs 3.7.21 of the cask over 3.6.14
-add      cask:anydesk         /Applications/AnyDesk.app         # by hand; brew installs 9.8.1 of the cask over 9.6.3
+add      cask:joplin          /Applications/Joplin.app          # by hand; add installs 3.7.21 of the cask over 3.6.14
+add      cask:anydesk         /Applications/AnyDesk.app         # by hand; add installs 9.8.1 of the cask over 9.6.3
 add      mas:409201541        /Applications/Pages.app           # from the App Store, not in nix/mas.txt; add changes only the list
 keep                          /Applications/Tailscale.app       # by hand; owned by root, so tidy does not change it; or: add cask:tailscale-app
 keep                          /Applications/Pixelmator Pro.app  # from the App Store; no cask
@@ -238,6 +238,7 @@ an app. "How" is the way of section 6 that the verb takes.
 | a cask of another edition | `keep` | | the data does not follow (4.3) |
 | several candidates | `keep` | | the candidates |
 | no cask | `keep` | | no cask |
+| a matching pkg cask, the app is newer | `keep` | | `add` would install an older version |
 | a matching pkg cask | `add cask:<token>` | `--force` | the installer can ask for your password; both versions |
 | a matching cask with `auto_updates` | `add cask:<token>` | `--adopt` | |
 | a matching app cask, the same version | `add cask:<token>` | `--adopt` | |
@@ -246,9 +247,8 @@ an app. "How" is the way of section 6 that the verb takes.
 | a matching app cask, versions that tidy cannot compare | `keep` | | `add` tries `--adopt` |
 
 When `--force` would install an older version over the app, the comment and
-the confirmation start the versions with `DOWNGRADE:`. This happens for a
-default line only with a pkg cask, whose default is `add` because the
-vendor installer decides.
+the confirmation start the versions with `DOWNGRADE:`. No default line does
+this.
 
 A match that is not confirmed (section 3.4) and whose cask names other
 bundle IDs gets a note: the cask copy may have another bundle ID, and then
