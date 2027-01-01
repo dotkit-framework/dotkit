@@ -14,7 +14,6 @@ import os
 import re
 import subprocess
 import sys
-import tarfile
 import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -34,7 +33,6 @@ DEFAULT_COOLDOWN = timedelta(days=7)
 SYSTEM = "aarch64-darwin"
 NIX = "https://releases.nixos.org/nix"
 NUMERIC = re.compile(r"\d+(\.\d+)+")
-PROFILE_LINE = 'cat "$profile_target"'
 
 
 @dataclass(frozen=True)
@@ -431,20 +429,6 @@ def _scan_bootstrap(root: Path, now: datetime) -> Iterator[Pin]:
     yield _row("bootstrap", "nix", SETUP, current, releases, DEFAULT_COOLDOWN, now, {"locked": locked})
 
 
-def check_installer(tarball: Path, version: str) -> None:
-    """The setup patch of install-multi-user needs exactly one line `cat "$profile_target"`."""
-    member = f"nix-{version}-{SYSTEM}/install-multi-user"
-    try:
-        with tarfile.open(tarball, "r:xz") as tar:
-            f = tar.extractfile(member)
-            text = f.read().decode(errors="replace") if f else ""
-    except (tarfile.TarError, KeyError, OSError) as e:
-        raise ValueError(f"cannot read {member} of the Nix tarball: {e}") from None
-    n = sum(line.lstrip(" ") == PROFILE_LINE for line in text.splitlines())
-    if n != 1:
-        raise ValueError(f"Nix {version}: install-multi-user has {n} profile lines for the setup patch, expected one.")
-
-
 def _apply_bootstrap(root: Path, rows: Sequence[Pin]) -> None:
     (r,) = rows
     release = r.data["release"]
@@ -453,7 +437,6 @@ def _apply_bootstrap(root: Path, rows: Sequence[Pin]) -> None:
         _download(release["url"], tarball)
         if _sha256(tarball) != release["sha256"]:
             raise ValueError(f"Nix {r.eligible}: the tarball does not match the sha256 of its official installer.")
-        check_installer(tarball, r.eligible)
     path = root / SETUP
     text = path.read_text(encoding="utf-8")
     if _setup_pin(text)[0] != r.current:

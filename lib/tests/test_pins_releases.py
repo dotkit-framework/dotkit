@@ -4,10 +4,8 @@ fake upstream records."""
 from __future__ import annotations
 
 import hashlib
-import io
 import json
 import subprocess
-import tarfile
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -232,15 +230,6 @@ class LockedNixTests(unittest.TestCase):
 
 
 class ApplyTests(Base):
-    def tarball(self, version, script):
-        buf = io.BytesIO()
-        with tarfile.open(fileobj=buf, mode="w:xz") as tar:
-            data = script.encode()
-            info = tarfile.TarInfo(f"nix-{version}-aarch64-darwin/install-multi-user")
-            info.size = len(data)
-            tar.addfile(info, io.BytesIO(data))
-        return buf.getvalue()
-
     def serve(self, files):
         def download(url, dest):
             dest.write_bytes(files[url])
@@ -271,27 +260,20 @@ class ApplyTests(Base):
         self.assertEqual((self.root / releases.VENDOR).read_text(),
                          f"# c\ntomli==2.1.0 --hash=sha256:{hashlib.sha256(b'wheel').hexdigest()}\n")
 
-    def bootstrap(self, script):
+    def bootstrap(self):
         row = self.rows("bootstrap")["nix"]
-        body = self.tarball("2.36.0", script)
-        row.data["release"]["sha256"] = hashlib.sha256(body).hexdigest()
-        self.serve({row.data["release"]["url"]: body})
+        row.data["release"]["sha256"] = hashlib.sha256(b"tarball").hexdigest()
+        self.serve({row.data["release"]["url"]: b"tarball"})
         return row
 
-    def test_bootstrap_checks_the_installer_patch(self):
-        row = self.bootstrap('  cat "$profile_target"\n  cat "$profile_target"\n')
-        with self.assertRaisesRegex(ValueError, "2 profile lines"):
-            releases.apply(self.root, [row])
-        self.assertEqual((self.root / "scripts/setup").read_text(), SETUP)
-
     def test_bootstrap_rewrites_the_setup_pin(self):
-        row = self.bootstrap('x\n    cat "$profile_target"\n')
+        row = self.bootstrap()
         releases.apply(self.root, [row])
         self.assertEqual((self.root / "scripts/setup").read_text(),
                          SETUP.replace("2.35.2", "2.36.0").replace(SHA, row.data["release"]["sha256"]))
 
     def test_bootstrap_tarball_mismatch(self):
-        row = self.bootstrap('cat "$profile_target"\n')
+        row = self.bootstrap()
         row.data["release"]["sha256"] = "0" * 64
         with self.assertRaisesRegex(ValueError, "does not match the sha256"):
             releases.apply(self.root, [row])
