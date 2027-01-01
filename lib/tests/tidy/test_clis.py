@@ -136,21 +136,21 @@ class DefaultTests(unittest.TestCase):
 
     def test_copies_of_tools_that_dotkit_has(self):
         got, prefix = self.got, str(self.m.h.prefix)
-        self.assertEqual(got[f"{prefix}/Cellar/jq"], ("uninstall", "brew:jq", "dotkit has jq (from Nix)"))
+        self.assertEqual(got[f"{prefix}/Cellar/jq"], ("remove", "brew:jq", "dotkit has jq (from Nix)"))
         self.assertEqual(got[f"~/{NVM}/lib/node_modules/typescript"],
-                         ("uninstall", "npm:typescript", "nvm v20.11.0; dotkit has npm:typescript (from mise)"))
+                         ("remove", "npm:typescript", "nvm v20.11.0; dotkit has npm:typescript (from mise)"))
         self.assertEqual(got["~/.npm-global/lib/node_modules/typescript"],
                          ("keep", "", "~/.npm-global; dotkit has npm:typescript (from mise); no npm next to it to "
                                       "uninstall it"))
         self.assertEqual(got["~/.local/pipx/venvs/ruff"],
-                         ("uninstall", "pipx:ruff", "dotkit has pipx:ruff (from mise)"))
+                         ("remove", "pipx:ruff", "dotkit has pipx:ruff (from mise)"))
         self.assertEqual(got["~/.local/share/uv/tools/black"],
-                         ("uninstall", "uv:black", "dotkit has pipx:black (from mise)"))
-        self.assertEqual(got["~/.cargo/bin/bat"], ("uninstall", "cargo:bat", "dotkit has bat (from Nix)"))
-        self.assertEqual(got["~/go/bin/jq"], ("trash", "", "from go install; dotkit has jq (from Nix)"))
+                         ("remove", "uv:black", "dotkit has pipx:black (from mise)"))
+        self.assertEqual(got["~/.cargo/bin/bat"], ("remove", "cargo:bat", "dotkit has bat (from Nix)"))
+        self.assertEqual(got["~/go/bin/jq"], ("remove", "", "from go install; dotkit has jq (from Nix)"))
         self.assertEqual(got["~/.local/bin/mise"],
-                         ("trash", "", "a file from an installer; dotkit has mise (from Nix)"))
-        self.assertEqual(got["~/.local/bin/uv"], ("trash", "", "a file from an installer; dotkit has uv (from mise)"))
+                         ("remove", "", "a file from an installer; dotkit has mise (from Nix)"))
+        self.assertEqual(got["~/.local/bin/uv"], ("remove", "", "a file from an installer; dotkit has uv (from mise)"))
 
     def test_what_dotkit_migrate_adds_and_what_the_lists_have(self):
         got, prefix = self.got, str(self.m.h.prefix)
@@ -176,10 +176,10 @@ class DefaultTests(unittest.TestCase):
         text = plan.render(lines, t, listed)
         self.assertIn("# dotkit tidy: 1 app and 14 command-line tools.", text)
         self.assertLess(text.index("Old.app"), text.index("# Command-line tools"))
-        self.assertLess(text.index("# Command-line tools"), text.index("uninstall  brew:jq"))
+        self.assertLess(text.index("# Command-line tools"), text.index("remove   brew:jq"))
         parsed, errors = plan.parse(text, t)
         self.assertEqual(errors, [])
-        self.assertEqual(plan.check(parsed, t), ([], []))
+        self.assertEqual(plan.check(parsed, t, declared_of(m.context(), m.repo, {})), ([], []))
 
 
 class CheckTests(unittest.TestCase):
@@ -190,34 +190,43 @@ class CheckTests(unittest.TestCase):
 
     def errors(self, text):
         parsed, errors = plan.parse(text, self.t)
-        return errors + plan.check(parsed, self.t)[0]
+        return errors + plan.check(parsed, self.t, declared_of(self.m.context(), self.m.repo, {}))[0]
 
     def test_errors(self):
         apps_dir = self.m.h.apps
         owner = self.m.tool(self.t, str(self.m.usr_local / "tailscale")).owner
         text = "\n".join([
-            f"adopt cask:jq {self.m.h.prefix}/Cellar/jq",
-            f"uninstall ~/.local/bin/mise",
-            f"uninstall npm:prettier ~/{NVM}/lib/node_modules/typescript",
-            "uninstall npm:typescript ~/.npm-global/lib/node_modules/typescript",
-            "trash ~/.local/pipx/venvs/ruff",
-            f"trash {self.m.usr_local}/tailscale",
+            f"add cask:jq {self.m.h.prefix}/Cellar/jq",
+            "remove npm:mise ~/.local/bin/mise",
+            f"remove npm:prettier ~/{NVM}/lib/node_modules/typescript",
+            "remove npm:typescript ~/.npm-global/lib/node_modules/typescript",
+            "r ~/.nvm",
+            f"remove {self.m.usr_local}/tailscale",
             f"uninstall {apps_dir}/Old.app",
+            "trash ~/.local/bin/uv",
         ])
         self.assertEqual(self.errors(text), [
-            "line 1: adopt is for apps. Use uninstall, trash, or keep.",
-            "line 2: ~/.local/bin/mise is not a package. Use trash or keep.",
-            f"line 3: ~/{NVM}/lib/node_modules/typescript is npm:typescript: uninstall npm:typescript <path>.",
+            "line 7: `uninstall` is an old verb. Use remove or r: tidy selects how from the scan.",
+            "line 8: `trash` is an old verb. Use remove or r: tidy selects how from the scan.",
+            "line 1: add is for apps. Use remove or keep.",
+            "line 2: ~/.local/bin/mise is a file, not npm:mise. Leave out the thing: remove <path>.",
+            f"line 3: ~/{NVM}/lib/node_modules/typescript is npm:typescript, not npm:prettier. Leave out the thing: "
+            "remove <path>.",
             "line 4: the scan found no command that uninstalls npm:typescript.",
-            "line 5: pipx:ruff is a package. Use uninstall, so that its package manager forgets it too.",
             f"line 6: {self.m.usr_local}/tailscale is owned by {owner}, so tidy cannot move it to the Trash.",
-            "line 7: uninstall is for command-line tools. Use trash or keep for an app.",
         ])
 
+    def test_remove_selects_how_from_the_kind(self):
+        """A package goes to its package manager, a file or a directory to the Trash; the thing is optional."""
+        text = "remove ~/.local/pipx/venvs/ruff\nr go:jq ~/go/bin/jq\nR ~/.local/bin/mise\n"
+        parsed, errors = plan.parse(text, self.t)
+        self.assertEqual(errors + plan.check(parsed, self.t, declared_of(self.m.context(), self.m.repo, {}))[0], [])
+        self.assertEqual([plan.how(x, self.t) for x in parsed], ["uninstall", "trash", "trash"])
+
     def test_commands(self):
-        x = plan.Line("uninstall", str(self.m.h.home / ".local/pipx/venvs/ruff"), "pipx:ruff")
-        y = plan.Line("uninstall", str(self.m.h.home / NVM / "lib/node_modules/typescript"), "npm:typescript")
-        z = plan.Line("trash", str(self.m.h.home / ".local/bin/mise"))
+        x = plan.Line("remove", str(self.m.h.home / ".local/pipx/venvs/ruff"))
+        y = plan.Line("remove", str(self.m.h.home / NVM / "lib/node_modules/typescript"), "npm:typescript")
+        z = plan.Line("remove", str(self.m.h.home / ".local/bin/mise"))
         self.assertEqual(plan.commands([x, y, z], self.t), [
             "/opt/homebrew/bin/pipx uninstall ruff",
             f"~/{NVM}/bin/npm uninstall -g typescript",
@@ -287,10 +296,10 @@ class ApplyTests(unittest.TestCase):
     def test_uninstall_and_trash(self):
         before = {f: (self.m.repo / f).read_text() for f in ("nix/brews.txt", "config/mise.toml")}
         code, out, err = self.run_tidy("\n".join([
-            f"uninstall npm:typescript ~/{NVM}/lib/node_modules/typescript",
-            f"uninstall brew:jq {self.m.h.prefix}/Cellar/jq",
-            "trash ~/.local/bin/mise",
-            "trash ~/.nvm",
+            f"remove npm:typescript ~/{NVM}/lib/node_modules/typescript",
+            f"r {self.m.h.prefix}/Cellar/jq",
+            "remove ~/.local/bin/mise",
+            "r ~/.nvm",
         ]))
         self.assertEqual(code, 0, err)
         self.assertEqual(self.actions.calls, ["uninstall npm typescript (PATH)", "uninstall brew jq",
@@ -306,7 +315,7 @@ class ApplyTests(unittest.TestCase):
             os.unlink(self.m.h.home / ".local/bin/uv")
 
         p = self.m.h.root / "plan.txt"
-        p.write_text("uninstall pipx:ruff ~/.local/pipx/venvs/ruff\ntrash ~/.local/bin/uv\n")
+        p.write_text("remove pipx:ruff ~/.local/pipx/venvs/ruff\nremove ~/.local/bin/uv\n")
         a = argparse.Namespace(repo=str(self.m.repo), declared=None, dry_run=False, yes=False, base=None, plan=str(p))
         ctx = self.m.context()
         acts = []
@@ -329,7 +338,7 @@ class ParseTests(unittest.TestCase):
     def test_a_thing_needs_a_known_prefix(self):
         m = TidyMac(self)
         t = m.scan()
-        parsed, errors = plan.parse("uninstall go:hey ~/go/bin/hey\nkeep note:x\n", t)
+        parsed, errors = plan.parse("remove go:hey ~/go/bin/hey\nkeep note:x\n", t)
         self.assertEqual(errors, [])
         self.assertEqual([(x.thing, x.path) for x in parsed],
                          [("go:hey", str(m.h.home / "go/bin/hey")), ("", os.path.abspath("note:x"))])

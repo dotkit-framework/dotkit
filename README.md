@@ -125,37 +125,43 @@ finds the cask of each app by its name and bundle ID, and writes a plan
 with one line per app:
 
 ```
-adopt    cask:brave-browser  /Applications/Brave Browser.app  # by hand; the cask auto-updates
-replace  cask:joplin         /Applications/Joplin.app         # by hand; 3.6.14, the cask has 3.7.21
-add      mas:409201541       /Applications/Pages.app          # from the App Store, not in nix/mas.txt
-keep                         /Applications/Home VPN.app       # by hand; no cask
+add   cask:brave-browser  /Applications/Brave Browser.app  # by hand; the cask auto-updates, so brew adopts the app in place
+add   cask:joplin         /Applications/Joplin.app         # by hand; brew installs 3.7.21 of the cask over 3.6.14
+add   mas:409201541       /Applications/Pages.app          # from the App Store, not in nix/mas.txt; add changes only the list
+keep                      /Applications/Home VPN.app       # by hand; no cask
 ```
 
-`adopt` gives the app to the cask in place (`brew install --cask --adopt`),
-and `replace` installs the cask over it. `add` adds an app that is from a
-cask or the App Store already to the lists. `trash` moves an app to the
-Trash, and `keep` changes nothing. Tidy opens the plan in your editor,
-checks it, shows the commands, and asks once. Then it adds the casks and
-App Store apps to `nix/casks.txt` and `nix/mas.txt`. The app data in
-`~/Library` stays: tidy never touches it. Apps from Setapp, JetBrains
-Toolbox, and Apple, and apps that you cannot change without sudo, stay as
-they are.
+Each line has one of three verbs, as `dotkit add` and `dotkit remove` do,
+and you can write the first letter instead, as in `git rebase -i`: `add`
+(`a`), `remove` (`r`), or `keep` (`k`). You say what you want; tidy selects
+how from the scan, and the comment of the line says it. `add` puts the app
+in the lists. When no cask has the app yet, brew installs the cask in place
+(`brew install --cask --adopt`) when the versions are the same or the cask
+auto-updates, and else over the app (`--force`). `remove` moves an app to
+the Trash, or uninstalls the cask of an app that the lists do not have.
+`keep` changes nothing. Tidy opens the plan in your editor, checks it, shows
+the commands, and asks once. When brew cannot adopt an app, tidy asks before
+it installs the cask over the app. Then it adds the casks and App Store apps
+to `nix/casks.txt` and `nix/mas.txt`. The app data in `~/Library` stays:
+tidy never touches it. Apps from Setapp, JetBrains Toolbox, and Apple, and
+apps that you cannot change without sudo, stay as they are.
 
 The plan also has old copies of command-line tools that dotkit has: a
 Homebrew formula of a tool that dotkit has from Nix, or an npm, pipx, uv, or
 cargo package of a tool that `config/mise.toml` has (after `dotkit migrate`
-moved it there). `uninstall` removes such a copy with its package manager,
+moved it there). `remove` uninstalls such a copy with its package manager,
 for example `npm uninstall -g typescript` with the npm of that nvm node. A
 file in `~/.local/bin`, `~/bin`, or `/usr/local/bin` that dotkit has, for
-example `mise` from its installer, gets `trash`. Other files, version
-managers such as `~/.nvm`, and zsh frameworks are `keep` lines, so that you
-see them; change one to `trash` to move it to the Trash.
+example `mise` from its installer, gets `remove`, which moves it to the
+Trash. Other files, version managers such as `~/.nvm`, and zsh frameworks
+are `keep` lines, so that you see them; change one to `remove` to move it to
+the Trash.
 
 The last part of the plan has the packages of `.pkg` installers that are not
-Apple's. `uninstall pkg:<id>` moves their files to a directory in the Trash
+Apple's. `remove pkg:<id>` moves their files to a directory in the Trash
 and makes macOS forget the package (`pkgutil --forget`); it asks for your
-password. A package whose files are all gone gets `uninstall` by default;
-the others are `keep`. Tidy never uninstalls a package with launch daemons,
+password. A package whose files are all gone gets `remove` by default;
+the others are `keep`. Tidy never removes a package with launch daemons,
 kernel or system extensions, or privileged helpers: only the vendor's
 uninstaller removes those. The packages of the App Store and of Homebrew
 casks are not in the plan. `dotkit tidy -n` prints the plan and changes
@@ -514,10 +520,10 @@ applies again, then `tests/e2e/verify.sh` checks the result: the login shell, th
 `tests/e2e/migrated.sh` checks the new lists, the carried shell lines, and
 `MIGRATION.md`. `tests/e2e/tidy.sh` makes two apps that look installed by hand, then
 checks that `dotkit tidy` adopts one and that `dotkit add` adopts the
-other, with the same bundle and the same app data. Then tidy uninstalls the
-pipx copy of pycowsay, which mise has after setup, moves a copy of `jq` in
-`~/.local/bin` to the Trash, and uninstalls two packages that it builds with
-`pkgbuild`.
+other, with the same bundle and the same app data. Then tidy removes the
+pipx copy of pycowsay, which mise has after setup, with pipx, moves a copy of
+`jq` in `~/.local/bin` to the Trash, and removes two packages that it builds
+with `pkgbuild`.
 The `e2e-etc` job, on macOS 26 only, installs Nix first and keeps the changed
 `/etc/shells` of the runner, so the first activation fails. It checks that
 setup moved `/etc/zshrc` and `/etc/bashrc` back, then moves `/etc/shells`
